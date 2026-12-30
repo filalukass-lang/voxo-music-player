@@ -41,6 +41,9 @@ object PerformanceMetrics {
         const val ARTWORK_LARGE = "artwork_large" // embedded artwork over LARGE_ARTWORK_BYTES
         const val OFFLOAD_FALLBACKS = "offload_fallbacks"
         const val MULTICHANNEL_PLAYBACKS = "multichannel_playbacks"
+        const val AUDIO_TRACK_INITIALIZATIONS = "audio_track_initializations"
+        const val AUDIO_UNDERRUNS = "audio_underruns"
+        const val AUDIO_SINK_ERRORS = "audio_sink_errors"
     }
 
     object Maxes {
@@ -104,12 +107,24 @@ object PerformanceMetrics {
         val firstSeenElapsedMs: Long
     )
 
+    /** Last real platform AudioTrack configuration observed from Media3. */
+    data class AudioTrackInfo(
+        val sampleRateHz: Int,
+        val encoding: Int,
+        val channelConfig: Int,
+        val bufferSizeBytes: Int,
+        val offload: Boolean,
+        val tunneling: Boolean,
+        val initializedAtElapsedMs: Long
+    )
+
     data class Snapshot(
         val timings: Map<String, TimingSnapshot>,
         val counters: Map<String, Long>,
         val maxes: Map<String, Long>,
         val offloadEvents: List<OffloadEvent>,
-        val controllers: List<ControllerInfo>
+        val controllers: List<ControllerInfo>,
+        val lastAudioTrack: AudioTrackInfo?
     )
 
     private val timings = ConcurrentHashMap<String, TimingStat>()
@@ -117,6 +132,8 @@ object PerformanceMetrics {
     private val maxes = ConcurrentHashMap<String, AtomicLong>()
     private val offloadEvents = ArrayDeque<OffloadEvent>(MAX_OFFLOAD_EVENTS)
     private val controllers = ConcurrentHashMap<String, ControllerInfo>()
+    @Volatile
+    private var lastAudioTrack: AudioTrackInfo? = null
     private val advancedTimelineTimingNames = setOf(
         Timings.FULL_SCAN,
         Timings.ARTWORK_EXTRACT,
@@ -192,6 +209,81 @@ object PerformanceMetrics {
         controllers.putIfAbsent(packageName, ControllerInfo(packageName, elapsedRealtimeMs))
     }
 
+    fun recordAudioTrackInitialized(
+        sampleRateHz: Int,
+        encoding: Int,
+        channelConfig: Int,
+        bufferSizeBytes: Int,
+        offload: Boolean,
+        tunneling: Boolean,
+        elapsedRealtimeMs: Long
+    ) {
+        lastAudioTrack = AudioTrackInfo(
+            sampleRateHz = sampleRateHz,
+            encoding = encoding,
+            channelConfig = channelConfig,
+            bufferSizeBytes = bufferSizeBytes,
+            offload = offload,
+            tunneling = tunneling,
+            initializedAtElapsedMs = elapsedRealtimeMs
+        )
+        increment(Counters.AUDIO_TRACK_INITIALIZATIONS)
+        AdvancedPerformanceDiagnostics.recordEventIfEnabled(
+            type = AdvancedPerformanceDiagnostics.EventTypes.PLAYBACK,
+            name = "audio_track_initialized",
+            elapsedRealtimeMs = elapsedRealtimeMs
+        ) {
+            mapOf(
+                "sampleRateHz" to sampleRateHz.toString(),
+                "encoding" to encoding.toString(),
+                "channelConfig" to channelConfig.toString(),
+                "bufferSizeBytes" to bufferSizeBytes.toString(),
+                "offload" to offload.toString(),
+                "tunneling" to tunneling.toString()
+            )
+        }
+    }
+
+    fun recordAudioTrackReleased(elapsedRealtimeMs: Long) {
+        AdvancedPerformanceDiagnostics.recordEventIfEnabled(
+            type = AdvancedPerformanceDiagnostics.EventTypes.PLAYBACK,
+            name = "audio_track_released",
+            elapsedRealtimeMs = elapsedRealtimeMs
+        )
+    }
+
+    fun recordAudioUnderrun(
+        bufferSizeBytes: Int,
+        bufferSizeMs: Long,
+        elapsedSinceLastFeedMs: Long,
+        elapsedRealtimeMs: Long
+    ) {
+        increment(Counters.AUDIO_UNDERRUNS)
+        AdvancedPerformanceDiagnostics.recordEventIfEnabled(
+            type = AdvancedPerformanceDiagnostics.EventTypes.PLAYBACK,
+            name = "audio_underrun",
+            elapsedRealtimeMs = elapsedRealtimeMs
+        ) {
+            mapOf(
+                "bufferSizeBytes" to bufferSizeBytes.toString(),
+                "bufferSizeMs" to bufferSizeMs.toString(),
+                "elapsedSinceLastFeedMs" to elapsedSinceLastFeedMs.toString()
+            )
+        }
+    }
+
+    fun recordAudioSinkError(error: Exception, elapsedRealtimeMs: Long) {
+        increment(Counters.AUDIO_SINK_ERRORS)
+        // Do not store exception messages: vendor errors can contain private paths or identifiers.
+        AdvancedPerformanceDiagnostics.recordEventIfEnabled(
+            type = AdvancedPerformanceDiagnostics.EventTypes.PLAYBACK,
+            name = "audio_sink_error",
+            elapsedRealtimeMs = elapsedRealtimeMs
+        ) {
+            mapOf("exceptionType" to error.javaClass.simpleName)
+        }
+    }
+
     // ---- Consumer ------------------------------------------------------------
 
     fun snapshot(): Snapshot {
@@ -206,7 +298,8 @@ object PerformanceMetrics {
             counters = counterSnap,
             maxes = maxSnap,
             offloadEvents = events,
-            controllers = controllers.values.sortedBy { it.firstSeenElapsedMs }
+            controllers = controllers.values.sortedBy { it.firstSeenElapsedMs },
+            lastAudioTrack = lastAudioTrack
         )
     }
 
@@ -217,5 +310,6 @@ object PerformanceMetrics {
         maxes.clear()
         synchronized(offloadEvents) { offloadEvents.clear() }
         controllers.clear()
+        lastAudioTrack = null
     }
 }
