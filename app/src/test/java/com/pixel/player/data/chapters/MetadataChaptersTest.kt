@@ -106,8 +106,8 @@ class MetadataChaptersTest {
             val separator = comment.indexOf('=')
             require(separator > 0) { "Malformed Vorbis comment fixture: $comment" }
             VorbisComment(
-                key = comment.substring(0, separator),
-                value = comment.substring(separator + 1)
+                comment.substring(0, separator),
+                comment.substring(separator + 1)
             )
         }
         return Metadata(entries)
