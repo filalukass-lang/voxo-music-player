@@ -145,6 +145,69 @@ class PerformanceMetricsTest {
     }
 
     @Test
+    fun audioDiagnostics_recordActualTrackUnderrunsAndSafeErrorDetails() {
+        AdvancedPerformanceDiagnostics.startSession()
+
+        PerformanceMetrics.recordAudioTrackInitialized(
+            sampleRateHz = 96_000,
+            encoding = 4,
+            channelConfig = 12,
+            bufferSizeBytes = 32_768,
+            offload = false,
+            tunneling = false,
+            elapsedRealtimeMs = 100
+        )
+        PerformanceMetrics.recordAudioUnderrun(
+            bufferSizeBytes = 32_768,
+            bufferSizeMs = 85,
+            elapsedSinceLastFeedMs = 120,
+            elapsedRealtimeMs = 200
+        )
+        PerformanceMetrics.recordAudioSinkError(
+            IllegalStateException("must not export private diagnostic text"),
+            elapsedRealtimeMs = 300
+        )
+        PerformanceMetrics.recordAudioCodecError(
+            IllegalArgumentException("must not export codec exception message"),
+            elapsedRealtimeMs = 400
+        )
+
+        val snapshot = PerformanceMetrics.snapshot()
+        assertThat(snapshot.lastAudioTrack?.sampleRateHz).isEqualTo(96_000)
+        assertThat(snapshot.lastAudioTrack?.encoding).isEqualTo(4)
+        assertThat(snapshot.lastAudioTrack?.bufferSizeBytes).isEqualTo(32_768)
+        assertThat(snapshot.lastAudioTrack?.offload).isFalse()
+        assertThat(snapshot.counters[PerformanceMetrics.Counters.AUDIO_TRACK_INITIALIZATIONS]).isEqualTo(1)
+        assertThat(snapshot.counters[PerformanceMetrics.Counters.AUDIO_UNDERRUNS]).isEqualTo(1)
+        assertThat(snapshot.counters[PerformanceMetrics.Counters.AUDIO_SINK_ERRORS]).isEqualTo(1)
+        assertThat(snapshot.counters[PerformanceMetrics.Counters.AUDIO_CODEC_ERRORS]).isEqualTo(1)
+
+        val events = AdvancedPerformanceDiagnostics.snapshot().events
+        assertThat(events.map { it.name }).containsExactly(
+            "audio_track_initialized",
+            "audio_underrun",
+            "audio_sink_error",
+            "audio_codec_error"
+        ).inOrder()
+        assertThat(events[2].details).containsEntry("exceptionType", "IllegalStateException")
+        assertThat(events[2].details.values).doesNotContain("must not export private diagnostic text")
+    }
+
+    @Test
+    fun audioDiagnostics_areOnlyAddedToTheAdvancedTimelineWhenOptedIn() {
+        PerformanceMetrics.recordAudioUnderrun(
+            bufferSizeBytes = 1_024,
+            bufferSizeMs = 5,
+            elapsedSinceLastFeedMs = 10,
+            elapsedRealtimeMs = 100
+        )
+
+        assertThat(PerformanceMetrics.snapshot().counters[PerformanceMetrics.Counters.AUDIO_UNDERRUNS])
+            .isEqualTo(1)
+        assertThat(AdvancedPerformanceDiagnostics.snapshot().events).isEmpty()
+    }
+
+    @Test
     fun fullScanTiming_emitsWorkerEventWhenAdvancedDiagnosticsAreEnabled() {
         AdvancedPerformanceDiagnostics.startSession()
 
