@@ -842,8 +842,7 @@ fun FullPlayerContent(
             chipColor = playerOnAccentColor.copy(alpha = 0.8f),
             chipContentColor = playerAccentColor,
             onArtistClick = onSongMetadataArtistClick,
-            isPlayingProvider = isTitleScrollingProvider,
-            walkmanStyle = isWalkman
+            isPlayingProvider = isTitleScrollingProvider
         )
     }
 
