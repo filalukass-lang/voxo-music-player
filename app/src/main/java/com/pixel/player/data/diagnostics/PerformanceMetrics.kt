@@ -189,6 +189,36 @@ object PerformanceMetrics {
         recordMax(Maxes.PLAYBACK_SAMPLE_RATE, sampleRate.toLong())
         if (pcmEncoding > 0) recordMax(Maxes.PLAYBACK_PCM_ENCODING, pcmEncoding.toLong())
         if (channelCount > 2) increment(Counters.MULTICHANNEL_PLAYBACKS)
+        AdvancedPerformanceDiagnostics.recordEventIfEnabled(
+            type = AdvancedPerformanceDiagnostics.EventTypes.PLAYBACK,
+            name = "audio_input_format_changed"
+        ) {
+            mapOf(
+                "sampleRateHz" to sampleRate.toString(),
+                "channelCount" to channelCount.toString(),
+                "pcmEncoding" to pcmEncoding.toString()
+            )
+        }
+    }
+
+    fun recordAudioDecoderInitialized(
+        decoderName: String,
+        isHardware: Boolean,
+        initializationDurationMs: Long,
+        elapsedRealtimeMs: Long
+    ) {
+        recordTiming(Timings.AUDIO_DECODER_INIT, initializationDurationMs)
+        AdvancedPerformanceDiagnostics.recordEventIfEnabled(
+            type = AdvancedPerformanceDiagnostics.EventTypes.PLAYBACK,
+            name = "audio_decoder_initialized",
+            elapsedRealtimeMs = elapsedRealtimeMs
+        ) {
+            mapOf(
+                "decoder" to decoderName,
+                "hardware" to isHardware.toString(),
+                "initializationDurationMs" to initializationDurationMs.toString()
+            )
+        }
     }
 
     fun recordOffloadFallback(reason: String, elapsedRealtimeMs: Long) {
