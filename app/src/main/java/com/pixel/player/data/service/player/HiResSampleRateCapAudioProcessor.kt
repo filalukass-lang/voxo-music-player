@@ -10,6 +10,7 @@ import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -60,8 +61,7 @@ class HiResSampleRateCapAudioProcessor(
     override fun configure(inputAudioFormat: AudioFormat): AudioFormat {
         val shouldDownsample =
             maxOutputSampleRateHz > 0 &&
-                (inputAudioFormat.encoding == C.ENCODING_PCM_16BIT ||
-                    inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT) &&
+                bytesPerSample(inputAudioFormat.encoding) > 0 &&
                 inputAudioFormat.channelCount > 0 &&
                 inputAudioFormat.sampleRate > maxOutputSampleRateHz
 
@@ -162,14 +162,44 @@ class HiResSampleRateCapAudioProcessor(
 
     private fun readFrame(source: ByteBuffer) {
         when (inputFormat.encoding) {
+            C.ENCODING_PCM_8BIT -> {
+                for (channel in frameSamples.indices) {
+                    frameSamples[channel] = ((source.get().toInt() and 0xFF) - 128) / 128.0
+                }
+            }
             C.ENCODING_PCM_16BIT -> {
                 for (channel in frameSamples.indices) {
                     frameSamples[channel] = source.short.toDouble() / 32_768.0
                 }
             }
+            C.ENCODING_PCM_24BIT -> {
+                for (channel in frameSamples.indices) {
+                    val b0 = source.get().toInt() and 0xFF
+                    val b1 = source.get().toInt() and 0xFF
+                    val b2 = source.get().toInt() and 0xFF
+                    val bits = if (NATIVE_ORDER == ByteOrder.LITTLE_ENDIAN) {
+                        b0 or (b1 shl 8) or (b2 shl 16)
+                    } else {
+                        (b0 shl 16) or (b1 shl 8) or b2
+                    }
+                    val signed = if ((bits and 0x800000) != 0) bits or -0x1000000 else bits
+                    frameSamples[channel] = signed / 8_388_608.0
+                }
+            }
+            C.ENCODING_PCM_32BIT -> {
+                for (channel in frameSamples.indices) {
+                    frameSamples[channel] = source.int.toDouble() / 2_147_483_648.0
+                }
+            }
             C.ENCODING_PCM_FLOAT -> {
                 for (channel in frameSamples.indices) {
                     val sample = source.float.toDouble()
+                    frameSamples[channel] = if (sample.isFinite()) sample.coerceIn(-1.0, 1.0) else 0.0
+                }
+            }
+            C.ENCODING_PCM_DOUBLE -> {
+                for (channel in frameSamples.indices) {
+                    val sample = source.double
                     frameSamples[channel] = if (sample.isFinite()) sample.coerceIn(-1.0, 1.0) else 0.0
                 }
             }
@@ -216,13 +246,37 @@ class HiResSampleRateCapAudioProcessor(
 
     private fun writeOutputSample(sample: Double) {
         when (inputFormat.encoding) {
+            C.ENCODING_PCM_8BIT -> {
+                val value = (sample * 128.0).roundToInt().coerceIn(-128, 127) + 128
+                outputBuffer.put(value.toByte())
+            }
             C.ENCODING_PCM_16BIT -> {
                 val value = (sample * 32_768.0).roundToInt()
                     .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
                 outputBuffer.putShort(value.toShort())
             }
+            C.ENCODING_PCM_24BIT -> {
+                val value = (sample * 8_388_608.0).roundToInt().coerceIn(-8_388_608, 8_388_607)
+                if (NATIVE_ORDER == ByteOrder.LITTLE_ENDIAN) {
+                    outputBuffer.put(value.toByte())
+                    outputBuffer.put((value shr 8).toByte())
+                    outputBuffer.put((value shr 16).toByte())
+                } else {
+                    outputBuffer.put((value shr 16).toByte())
+                    outputBuffer.put((value shr 8).toByte())
+                    outputBuffer.put(value.toByte())
+                }
+            }
+            C.ENCODING_PCM_32BIT -> {
+                val value = (sample * 2_147_483_648.0).roundToLong()
+                    .coerceIn(Int.MIN_VALUE.toLong(), Int.MAX_VALUE.toLong())
+                outputBuffer.putInt(value.toInt())
+            }
             C.ENCODING_PCM_FLOAT -> {
                 outputBuffer.putFloat(sample.toFloat().coerceIn(-1f, 1f))
+            }
+            C.ENCODING_PCM_DOUBLE -> {
+                outputBuffer.putDouble(sample.coerceIn(-1.0, 1.0))
             }
         }
     }
@@ -317,25 +371,11 @@ class HiResSampleRateCapAudioProcessor(
 
     override fun queueEndOfStream() {
         if (inputEnded) return
-        pendingSize = 0 // An incomplete trailing PCM frame cannot be rendered.
+        // Every complete decimation group has already been emitted. Discard only an incomplete
+        // final frame/group; do not append FIR padding samples, which would extend the track.
+        pendingSize = 0
         inputEnded = true
-        if (!isActive()) return
-
-        // Drain the FIR history so the last real input samples are not cut off at end-of-stream.
-        val tailFrames = taps.size - 1
-        val outputFrames = (decimationPhase + tailFrames) / downsampleFactor
-        if (outputFrames == 0) {
-            outputBuffer = AudioProcessor.EMPTY_BUFFER
-            return
-        }
-
-        val bytesPerFrame = inputFormat.channelCount * bytesPerSample(inputFormat.encoding)
-        outputBuffer = ensureOutputBuffer(outputFrames * bytesPerFrame)
-        frameSamples.fill(0.0)
-        repeat(tailFrames) {
-            processFrame()
-        }
-        outputBuffer.flip()
+        outputBuffer = AudioProcessor.EMPTY_BUFFER
     }
 
     @Deprecated("Media3 AudioProcessor now prefers flush(StreamMetadata); kept for interface compatibility")
@@ -364,8 +404,12 @@ class HiResSampleRateCapAudioProcessor(
     }
 
     private fun bytesPerSample(encoding: Int): Int = when (encoding) {
+        C.ENCODING_PCM_8BIT -> 1
         C.ENCODING_PCM_16BIT -> Short.SIZE_BYTES
+        C.ENCODING_PCM_24BIT -> 3
+        C.ENCODING_PCM_32BIT -> Int.SIZE_BYTES
         C.ENCODING_PCM_FLOAT -> Float.SIZE_BYTES
+        C.ENCODING_PCM_DOUBLE -> Double.SIZE_BYTES
         else -> 0
     }
 }
