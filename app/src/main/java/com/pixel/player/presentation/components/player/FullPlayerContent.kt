@@ -187,6 +187,7 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 import kotlin.math.roundToLong
 import com.pixel.player.presentation.components.player.seekbar.PlayerSeekbar
+import com.pixel.player.presentation.components.player.seekbar.WalkmanSeekbar
 import com.pixel.player.presentation.components.player.seekbar.rememberSeekbarScrub
 import com.pixel.player.presentation.components.ToggleSegmentButton
 import com.pixel.player.presentation.components.WavySliderExpressive
@@ -2334,7 +2335,8 @@ private fun PlayerProgressBarSection(
     allowRealtimeUpdates: Boolean = true,
     isSheetDragGestureActive: Boolean = false,
     loadingTweaks: FullPlayerLoadingTweaks? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    walkmanStyle: Boolean = false
 ) {
     val progressSectionHorizontalInset = 0.dp
     val isVisible by remember(expansionFractionProvider) {
@@ -2398,14 +2400,14 @@ private fun PlayerProgressBarSection(
         applyPlaceholderDelayOnClose = loadingTweaks?.applyPlaceholdersOnClose ?: true,
         switchOnDragRelease = loadingTweaks?.switchOnDragRelease ?: false,
         isSheetDragGestureActive = isSheetDragGestureActive,
-        sharedBoundsModifier = Modifier.fillMaxWidth().heightIn(min = 70.dp),
+        sharedBoundsModifier = Modifier.fillMaxWidth().heightIn(min = if (walkmanStyle) 48.dp else 70.dp),
         expansionFractionProvider = expansionFractionProvider,
         isExpandedOverride = currentSheetState == PlayerSheetState.EXPANDED,
         delayAppearThreshold = (loadingTweaks?.contentAppearThresholdPercent ?: 0) / 100f,
         delayCloseThreshold = 1f - ((loadingTweaks?.contentCloseThresholdPercent ?: 0) / 100f),
         placeholder = {
-             if (loadingTweaks?.transparentPlaceholders == true) {
-                 Box(Modifier.fillMaxWidth().heightIn(min = 70.dp))
+             if (walkmanStyle || loadingTweaks?.transparentPlaceholders == true) {
+                 Box(Modifier.fillMaxWidth().heightIn(min = if (walkmanStyle) 48.dp else 70.dp))
              } else {
                  ProgressPlaceholder(
                      color = placeholderColor,
@@ -2415,49 +2417,105 @@ private fun PlayerProgressBarSection(
              }
         }
     ) {
-        Column(
-            modifier = modifier
-                .fillMaxWidth()
-                .heightIn(min = 70.dp)
-        ) {
+        if (walkmanStyle) {
             Box(
-                modifier = Modifier
+                modifier = modifier
                     .fillMaxWidth()
-                    .pointerInput(Unit) {
-                        detectVerticalDragGestures(onVerticalDrag = { _, _ -> })
-                    }
-                    .abLoopMarkers(abLoopMarkers, songId, displayDurationValue, timeTextColor)
+                    .height(48.dp)
             ) {
-                EfficientSlider(
-                    valueState = animatedProgressState,
-                    onValueChange = scrub::drag,
-                    onValueCommit = { finalValue ->
-                        if (scrub.release(finalValue)) onSeek((finalValue * durationForCalc).roundToLong())
-                    },
-                    onValueCancel = scrub::cancel,
-                    thumbColor = thumbColor,
-                    activeTrackColor = activeTrackColor,
-                    inactiveTrackColor = inactiveTrackColor,
-                    isPlaying = shouldAnimateWavyProgress,
-                    isVisible = isVisible,
-                    trackEdgePadding = progressSectionHorizontalInset
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .pointerInput(Unit) {
+                            detectVerticalDragGestures(onVerticalDrag = { _, _ -> })
+                        }
+                        .abLoopMarkers(abLoopMarkers, songId, displayDurationValue, timeTextColor)
+                ) {
+                    EfficientSlider(
+                        valueState = animatedProgressState,
+                        onValueChange = scrub::drag,
+                        onValueCommit = { finalValue ->
+                            if (scrub.release(finalValue)) onSeek((finalValue * durationForCalc).roundToLong())
+                        },
+                        onValueCancel = scrub::cancel,
+                        thumbColor = thumbColor,
+                        activeTrackColor = activeTrackColor,
+                        inactiveTrackColor = inactiveTrackColor,
+                        isPlaying = false,
+                        isVisible = isVisible,
+                        trackEdgePadding = progressSectionHorizontalInset,
+                        walkmanStyle = true
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .align(Alignment.Center)
+                        .abLoopLongPress(abLoopController)
+                ) {
+                    EfficientTimeLabels(
+                        positionState = effectivePositionState,
+                        duration = displayDurationValue,
+                        isVisible = isVisible,
+                        textColor = timeTextColor,
+                        audioQuality = shownAudioQuality,
+                        onAudioQualityClick = onAudioInfoClick,
+                        showRemainingTime = showRemainingTime,
+                        onShowRemainingTimeChange = onShowRemainingTimeChange,
+                        onLongClick = abLoopController::cycle,
+                        reserveChipTouchArea = showPlayerFileInfo,
+                        horizontalTrackInset = progressSectionHorizontalInset,
+                        walkmanStyle = true
+                    )
+                }
             }
+        } else {
+            Column(
+                modifier = modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 70.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pointerInput(Unit) {
+                            detectVerticalDragGestures(onVerticalDrag = { _, _ -> })
+                        }
+                        .abLoopMarkers(abLoopMarkers, songId, displayDurationValue, timeTextColor)
+                ) {
+                    EfficientSlider(
+                        valueState = animatedProgressState,
+                        onValueChange = scrub::drag,
+                        onValueCommit = { finalValue ->
+                            if (scrub.release(finalValue)) onSeek((finalValue * durationForCalc).roundToLong())
+                        },
+                        onValueCancel = scrub::cancel,
+                        thumbColor = thumbColor,
+                        activeTrackColor = activeTrackColor,
+                        inactiveTrackColor = inactiveTrackColor,
+                        isPlaying = shouldAnimateWavyProgress,
+                        isVisible = isVisible,
+                        trackEdgePadding = progressSectionHorizontalInset
+                    )
+                }
 
-            Box(modifier = Modifier.abLoopLongPress(abLoopController)) {
-                EfficientTimeLabels(
-                    positionState = effectivePositionState,
-                    duration = displayDurationValue,
-                    isVisible = isVisible,
-                    textColor = timeTextColor,
-                    audioQuality = shownAudioQuality,
-                    onAudioQualityClick = onAudioInfoClick,
-                    showRemainingTime = showRemainingTime,
-                    onShowRemainingTimeChange = onShowRemainingTimeChange,
-                    onLongClick = abLoopController::cycle,
-                    reserveChipTouchArea = showAudioFileInfo,
-                    horizontalTrackInset = progressSectionHorizontalInset
-                )
+                Box(modifier = Modifier.abLoopLongPress(abLoopController)) {
+                    EfficientTimeLabels(
+                        positionState = effectivePositionState,
+                        duration = displayDurationValue,
+                        isVisible = isVisible,
+                        textColor = timeTextColor,
+                        audioQuality = shownAudioQuality,
+                        onAudioQualityClick = onAudioInfoClick,
+                        showRemainingTime = showRemainingTime,
+                        onShowRemainingTimeChange = onShowRemainingTimeChange,
+                        onLongClick = abLoopController::cycle,
+                        reserveChipTouchArea = showPlayerFileInfo,
+                        horizontalTrackInset = progressSectionHorizontalInset
+                    )
+                }
             }
         }
     }
@@ -2475,7 +2533,8 @@ private fun EfficientSlider(
     inactiveTrackColor: Color,
     isPlaying: Boolean,
     isVisible: Boolean,
-    trackEdgePadding: Dp
+    trackEdgePadding: Dp,
+    walkmanStyle: Boolean = false
 ) {
     val haptics = LocalHapticFeedback.current
     val currentOnValueChange = rememberUpdatedState(onValueChange)
@@ -2493,7 +2552,20 @@ private fun EfficientSlider(
         }
     }
 
-    PlayerSeekbar(
+    if (walkmanStyle) {
+        WalkmanSeekbar(
+            value = { valueState.value },
+            onValueChange = onValueChangeWithHaptics,
+            onValueCommit = onValueCommit,
+            onValueCancel = onValueCancel,
+            activeTrackColor = activeTrackColor,
+            inactiveTrackColor = inactiveTrackColor,
+            thumbColor = thumbColor,
+            isVisible = isVisible,
+            trackEdgePadding = trackEdgePadding,
+            modifier = Modifier.fillMaxWidth()
+        )
+    } else PlayerSeekbar(
         value = { valueState.value },
         onValueChange = onValueChangeWithHaptics,
         onValueCommit = onValueCommit,
@@ -2523,7 +2595,8 @@ private fun EfficientTimeLabels(
     onShowRemainingTimeChange: (Boolean) -> Unit,
     onLongClick: () -> Unit,
     reserveChipTouchArea: Boolean,
-    horizontalTrackInset: Dp
+    horizontalTrackInset: Dp,
+    walkmanStyle: Boolean = false
 ) {
     val coarsePositionMs by remember(isVisible, positionState) {
         derivedStateOf {
@@ -2571,7 +2644,8 @@ private fun EfficientTimeLabels(
                 AudioQualityChip(
                     quality = audioQuality,
                     contentColor = textColor,
-                    onClick = onAudioQualityClick
+                    onClick = onAudioQualityClick,
+                    walkmanStyle = walkmanStyle
                 )
             }
         },
@@ -2593,12 +2667,16 @@ private fun EfficientTimeLabels(
         } else {
             null
         }
-        val height = maxOf(position.height, total.height, chip?.height ?: 0)
-            .coerceIn(constraints.minHeight, constraints.maxHeight)
+        val naturalHeight = maxOf(position.height, total.height, chip?.height ?: 0)
+        val height = if (walkmanStyle) {
+            maxOf(naturalHeight, 48.dp.roundToPx()).coerceIn(constraints.minHeight, constraints.maxHeight)
+        } else {
+            naturalHeight.coerceIn(constraints.minHeight, constraints.maxHeight)
+        }
         layout(constraints.maxWidth, height) {
-            position.place(0, 0)
-            total.place(constraints.maxWidth - total.width, 0)
-            // Level with the times at its top, so they stay on one line with the pill.
+            val labelTop = if (walkmanStyle) (height - maxOf(position.height, total.height)).coerceAtLeast(0) else 0
+            position.place(0, labelTop)
+            total.place(constraints.maxWidth - total.width, labelTop)
             chip?.place((constraints.maxWidth - chip.width) / 2, 0)
         }
     }
