@@ -224,7 +224,7 @@ You should have received a copy of the GNU General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 ```
 
-Distributed APKs include third-party components under their own licenses. In particular, the optional FFmpeg decoder dependency `org.jellyfin.media3:media3-ffmpeg-decoder` is GPL-3.0; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Distributed APKs include third-party components under their own licenses. The FFmpeg decoder uses `io.put:media3-ffmpeg-decoder:1.11.2+1`: its Java/JNI wrapper is Apache-2.0 and the bundled FFmpeg libraries are LGPL-2.1-or-later. The matching FFmpeg source archive is published beside the AAR on Maven Central; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 <p align="center">
   Maintained by <a href="https://github.com/lostf1sh">lostf1sh</a>

@@ -50,6 +50,18 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6.5.0
 
+      - name: Run JVM unit tests
+        run: ./gradlew :app:testDebugUnitTest
+
+      - name: Upload JVM test reports
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: junit-reports-${{ steps.version.outputs.short-sha }}
+          path: app/build/test-results/testDebugUnitTest/*.xml
+          if-no-files-found: ignore
+          retention-days: 7
+
       - name: Set up CI keystore
         env:
           CI_KEYSTORE_B64: ${{ secrets.CI_KEYSTORE_B64 }}

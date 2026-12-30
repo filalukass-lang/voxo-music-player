@@ -1,15 +1,16 @@
 package com.pixel.player.data.chapters
 
-import androidx.media3.common.util.ParsableByteArray
-import androidx.media3.extractor.VorbisUtil
+import androidx.annotation.OptIn
+import androidx.media3.common.Metadata
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.metadata.id3.Id3Decoder
+import androidx.media3.extractor.metadata.vorbis.VorbisComment
 import com.google.common.truth.Truth.assertThat
-import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import org.junit.jupiter.api.Test
 
-/** Reads tags as Media3 hands them over, decoded from the bytes in the file. */
+/** Tests chapter extraction from the Metadata entries produced by Media3's extractors. */
+@OptIn(UnstableApi::class)
 class MetadataChaptersTest {
 
     @Test
@@ -100,22 +101,16 @@ class MetadataChaptersTest {
         assertThat(MetadataChapters.mayHaveChapters(id3(textFrame("Song")))).isFalse()
     }
 
-    private fun comments(vararg comments: String) = checkNotNull(
-        VorbisUtil.parseVorbisComments(
-            VorbisUtil.readVorbisCommentHeader(ParsableByteArray(commentHeader(comments)), false, false)
-                .comments.asList()
-        )
-    )
-
-    private fun commentHeader(comments: Array<out String>): ByteArray {
-        val out = ByteArrayOutputStream()
-        fun int(value: Int) =
-            out.write(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(value).array())
-        fun text(value: String) = value.toByteArray().let { int(it.size); out.write(it) }
-        text("test")
-        int(comments.size)
-        comments.forEach(::text)
-        return out.toByteArray()
+    private fun comments(vararg comments: String): Metadata {
+        val entries = comments.map { comment ->
+            val separator = comment.indexOf('=')
+            require(separator > 0) { "Malformed Vorbis comment fixture: $comment" }
+            VorbisComment(
+                comment.substring(0, separator),
+                comment.substring(separator + 1)
+            )
+        }
+        return Metadata(entries)
     }
 
     private fun id3(vararg frames: ByteArray) = frames.fold(ByteArray(0)) { all, part -> all + part }.let { body ->
