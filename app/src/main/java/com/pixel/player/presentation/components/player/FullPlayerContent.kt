@@ -808,7 +808,7 @@ fun FullPlayerContent(
             isLarge = isExpressive,
             // A live station cannot be a favorite of the library.
             trailingContent = if ((isExpressive || isWalkman) && !RadioStationMedia.isStation(song.id)) {
-                { PlayerFavoriteButton(isFavoriteProvider = isFavoriteProvider, onToggle = onFavoriteToggle) }
+                { PlayerFavoriteButton(isFavoriteProvider = isFavoriteProvider, onToggle = onFavoriteToggle, walkmanStyle = isWalkman) }
             } else {
                 null
             },
@@ -994,6 +994,7 @@ fun FullPlayerContent(
                         ) {
                             OutputDeviceChip(
                                 watching = currentSheetState == PlayerSheetState.EXPANDED && allowRealtimeUpdates,
+                                walkmanStyle = isWalkman,
                                 containerColor = topBarButtonColor,
                                 contentColor = playerAccentColor,
                                 onClick = { showAudioOutputSheet = true },
