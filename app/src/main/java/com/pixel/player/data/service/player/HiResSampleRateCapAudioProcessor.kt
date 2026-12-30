@@ -20,7 +20,8 @@ import kotlin.math.sqrt
  * The old implementation averaged fixed groups of samples. That is a box filter, not a proper
  * sample-rate converter: it provides weak stop-band rejection and can fold ultrasonic content
  * back into the audible band. This implementation uses a streaming, linear-phase, Kaiser-windowed
- * sinc FIR low-pass filter before integer decimation.
+ * sinc FIR low-pass filter before integer decimation, retaining at least 85% of output Nyquist
+ * where the bounded filter length permits it.
  *
  * The filter keeps a bounded history between input buffers, so chunk boundaries do not change the
  * result. Supported linear PCM encodings (8/16/24/32-bit integer, float and double) are processed
@@ -34,7 +35,10 @@ class HiResSampleRateCapAudioProcessor(
 
     private companion object {
         private val NATIVE_ORDER = ByteOrder.nativeOrder()
-        private const val PASSBAND_LIMIT_HZ = 20_000.0
+        // Keep at least 85% of the output Nyquist band. The second constraint ensures the
+        // transition band is wide enough for a bounded FIR on mobile CPUs, even at 768 kHz input.
+        private const val MAX_PASSBAND_FRACTION_OF_OUTPUT_NYQUIST = 0.85
+        private const val MIN_NORMALIZED_TRANSITION_WIDTH = 0.03
         private const val KAISER_BETA = 5.65 // approximately 60 dB stop-band attenuation
         private const val MIN_FILTER_TAPS = 33
         private const val MAX_FILTER_TAPS = 127
@@ -284,7 +288,10 @@ class HiResSampleRateCapAudioProcessor(
 
     private fun designLowPassFilter(inputRate: Int, outputRate: Int): DoubleArray {
         val outputNyquistHz = outputRate / 2.0
-        val passbandEdgeHz = min(PASSBAND_LIMIT_HZ, outputNyquistHz * 0.8)
+        val passbandEdgeHz = min(
+            outputNyquistHz * MAX_PASSBAND_FRACTION_OF_OUTPUT_NYQUIST,
+            outputNyquistHz - inputRate * MIN_NORMALIZED_TRANSITION_WIDTH
+        ).coerceAtLeast(1.0)
         val transitionWidthHz = max(1.0, outputNyquistHz - passbandEdgeHz)
         val normalizedTransitionWidth = transitionWidthHz / inputRate.toDouble()
 
