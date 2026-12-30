@@ -37,6 +37,35 @@ class EqualizerAudioSinkTest {
     }
 
     @Test
+    fun hiResPreSinkCap_updatesConfiguredRateAndForwardsTheCorrectFrameCount() {
+        acceptEveryBuffer()
+        val resamplingSink = EqualizerAudioSink(
+            delegate = delegate,
+            settings = settings,
+            resampleHiResBeforeSink = true
+        )
+        resamplingSink.configure(
+            pcmFormat(C.ENCODING_PCM_FLOAT, sampleRate = 384_000),
+            0,
+            null
+        )
+
+        verify { delegate.configure(match { it.format.sampleRate == 192_000 }) }
+
+        val input = ByteBuffer.allocateDirect(512 * Float.SIZE_BYTES)
+            .order(ByteOrder.nativeOrder())
+            .apply {
+                repeat(512) { putFloat(0.125f) }
+                flip()
+            }
+        assertThat(resamplingSink.handleBuffer(input, 0, 1)).isTrue()
+
+        // 256 input stereo frames at /2 become 128 output stereo frames.
+        assertThat(forwarded.single().remaining()).isEqualTo(128 * 2 * Float.SIZE_BYTES)
+        assertThat(input.hasRemaining()).isFalse()
+    }
+
+    @Test
     fun activeEffects_forwardAProcessedCopyAndConsumeTheInput() {
         acceptEveryBuffer()
         settings.value = AudioEffectsSettings(equalizerEnabled = true, bandLevelsDb = List(10) { -15 })
@@ -171,7 +200,7 @@ class EqualizerAudioSinkTest {
         settings.value = AudioEffectsSettings(crossfeedEnabled = true, crossfeedLevel = CrossfeedLevel.STRONG)
         val downmixing = EqualizerAudioSink(delegate, settings, downmixSurround = true)
         downmixing.configure(pcmFormat(C.ENCODING_PCM_16BIT, channels = 6), 0, null)
-        verify { delegate.configure(match { it.channelCount == 2 }, 0, null) }
+        verify { delegate.configure(match { it.format.channelCount == 2 }) }
         val frames = 4_800
         val frontLeftOnly = ShortArray(frames * 6) { i ->
             if (i % 6 == 0) (10_000 * sin(2 * PI * 100 * (i / 6) / 48_000)).roundToInt().toShort() else 0
@@ -246,11 +275,15 @@ class EqualizerAudioSinkTest {
         return ShortArray(pcm.remaining() / 2) { pcm.getShort() }
     }
 
-    private fun pcmFormat(encoding: Int, channels: Int = 2): Format = Format.Builder()
+    private fun pcmFormat(
+        encoding: Int,
+        channels: Int = 2,
+        sampleRate: Int = 48_000
+    ): Format = Format.Builder()
         .setSampleMimeType(MimeTypes.AUDIO_RAW)
         .setPcmEncoding(encoding)
         .setChannelCount(channels)
-        .setSampleRate(48_000)
+        .setSampleRate(sampleRate)
         .build()
 
     private fun pcm16(vararg samples: Short): ByteBuffer =
