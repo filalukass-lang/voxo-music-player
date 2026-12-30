@@ -67,7 +67,8 @@ internal fun PlayPauseMorphButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     spinAllowed: Boolean = false,
-    interactionSource: MutableInteractionSource? = null
+    interactionSource: MutableInteractionSource? = null,
+    walkmanStyle: Boolean = false
 ) {
     val shapes = remember(shapeStyle) { PlayPauseMorphShapes(shapeStyle) }
     val progress = animateFloatAsState(
@@ -104,7 +105,7 @@ internal fun PlayPauseMorphButton(
                     // hides the wrap from one lobe to the next.
                     rotationZ = spinAngle.floatValue * fraction.coerceIn(0f, 1f)
                 }
-                .drawBehind { drawRect(animatedContainerColor.value) }
+                .drawBehind { if (!walkmanStyle) drawRect(animatedContainerColor.value) }
                 .indication(interaction, ripple())
         )
         MorphingPlayPauseIcon(
