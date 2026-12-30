@@ -23,7 +23,8 @@ import kotlin.math.sqrt
  * sinc FIR low-pass filter before integer decimation.
  *
  * The filter keeps a bounded history between input buffers, so chunk boundaries do not change the
- * result. Only 16-bit integer and float PCM are processed; all other formats pass through unchanged.
+ * result. Supported linear PCM encodings (8/16/24/32-bit integer, float and double) are processed
+ * without converting through a lower-precision intermediate; unsupported encodings pass through.
  * Standard and supported Hi-Res rates are not resampled.
  */
 @androidx.annotation.OptIn(UnstableApi::class)
