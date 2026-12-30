@@ -27,7 +27,7 @@ class HiResSampleRateCapAudioProcessorTest {
     @Test
     fun configure_doesNotProcessUnsupportedPcmEncodings() {
         val processor = HiResSampleRateCapAudioProcessor()
-        val input = AudioFormat(384_000, 2, C.ENCODING_PCM_24BIT)
+        val input = AudioFormat(384_000, 2, C.ENCODING_INVALID)
 
         val output = processor.configure(input)
 
