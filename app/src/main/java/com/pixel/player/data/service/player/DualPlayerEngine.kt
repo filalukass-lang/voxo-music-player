@@ -1930,8 +1930,11 @@ class DualPlayerEngine @Inject constructor(
                     if (this@apply === playerA) _activeDecoderInfo.value = info else auxiliaryDecoderInfo = info
                     Timber.tag("DualPlayerEngine")
                         .d("Audio decoder initialized: %s (Hardware: %b)", decoderName, info.isHardware)
-                    PerformanceMetrics.recordTiming(
-                        PerformanceMetrics.Timings.AUDIO_DECODER_INIT, initializationDurationMs
+                    PerformanceMetrics.recordAudioDecoderInitialized(
+                        decoderName = decoderName,
+                        isHardware = info.isHardware,
+                        initializationDurationMs = initializationDurationMs,
+                        elapsedRealtimeMs = SystemClock.elapsedRealtime()
                     )
                 }
 
