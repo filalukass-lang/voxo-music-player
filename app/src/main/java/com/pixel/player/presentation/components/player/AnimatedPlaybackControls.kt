@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -29,7 +30,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -83,6 +90,7 @@ fun AnimatedPlaybackControls(
     tintNextIcon: Color = tintOtherIcons,
     playPauseIconSize: Dp = 36.dp,
     iconSize: Dp = 32.dp,
+    walkmanStyle: Boolean = false
 ) {
     val isPlaying = isPlayingProvider()
     var lastClicked by remember { mutableStateOf<PlaybackButtonType?>(null) }
@@ -182,8 +190,10 @@ fun AnimatedPlaybackControls(
         content = {
             Box(
                 modifier = Modifier
-                    .clip(CircleShape)
-                    .drawBehind { drawRect(previousButtonColor.value) }
+                    .clip(if (walkmanStyle) RoundedCornerShape(10.dp) else CircleShape)
+                    .drawBehind {
+                        if (walkmanStyle) drawWalkmanMetalFace() else drawRect(previousButtonColor.value)
+                    }
                     .clickable(interactionSource = previousInteraction) {
                         lastClicked = PlaybackButtonType.PREVIOUS
                         squeeze.click(PlaybackButtonType.PREVIOUS)
@@ -221,13 +231,16 @@ fun AnimatedPlaybackControls(
                 iconSize = playPauseIconSize,
                 shapeStyle = playPauseShapeStyle,
                 spinAllowed = spinAllowed,
-                interactionSource = playPauseInteraction
+                interactionSource = playPauseInteraction,
+                walkmanStyle = walkmanStyle
             )
 
             Box(
                 modifier = Modifier
-                    .clip(CircleShape)
-                    .drawBehind { drawRect(nextButtonColor.value) }
+                    .clip(if (walkmanStyle) RoundedCornerShape(10.dp) else CircleShape)
+                    .drawBehind {
+                        if (walkmanStyle) drawWalkmanMetalFace() else drawRect(nextButtonColor.value)
+                    }
                     .clickable(interactionSource = nextInteraction) {
                         lastClicked = PlaybackButtonType.NEXT
                         squeeze.click(PlaybackButtonType.NEXT)
@@ -319,3 +332,29 @@ private val ButtonGap = 6.dp
 private const val SQUEEZE_MIN_HOLD_MS = 150L
 private const val PLAY_PAUSE_CONFIRM_TIMEOUT_MS = 1_000L
 
+
+
+/** Brushed steel key with a dark lower bevel; used only by the optional Walkman skin. */
+private fun DrawScope.drawWalkmanMetalFace() {
+    val corner = 10.dp.toPx()
+    drawRoundRect(
+        brush = Brush.verticalGradient(
+            listOf(Color(0xFFF4F5F5), Color(0xFFB8BDC0), Color(0xFF737A7E), Color(0xFFD8DBDD))
+        ),
+        cornerRadius = CornerRadius(corner)
+    )
+    drawRoundRect(
+        color = Color(0xFF262B2E).copy(alpha = 0.78f),
+        topLeft = Offset(1.dp.toPx(), 1.dp.toPx()),
+        size = Size(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()),
+        cornerRadius = CornerRadius(corner),
+        style = Stroke(width = 1.4.dp.toPx())
+    )
+    drawRoundRect(
+        color = Color.White.copy(alpha = 0.72f),
+        topLeft = Offset(2.dp.toPx(), 2.dp.toPx()),
+        size = Size(size.width - 4.dp.toPx(), size.height - 4.dp.toPx()),
+        cornerRadius = CornerRadius(corner - 1.dp.toPx()),
+        style = Stroke(width = 0.9.dp.toPx())
+    )
+}

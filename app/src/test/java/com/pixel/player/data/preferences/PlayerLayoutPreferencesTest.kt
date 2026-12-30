@@ -15,6 +15,15 @@ class PlayerLayoutPreferencesTest {
     }
 
     @Test
+    fun `walkman layout is restored from its own storage key`() {
+        val preferences = PlayerLayoutPreferences.from(
+            mutablePreferencesOf(stringPreferencesKey("player_layout") to "walkman")
+        )
+
+        assertThat(preferences.layout).isEqualTo(PlayerLayout.WALKMAN)
+    }
+
+    @Test
     fun `an unknown layout falls back to the default and keeps the cover option`() {
         val preferences = PlayerLayoutPreferences.from(
             mutablePreferencesOf(

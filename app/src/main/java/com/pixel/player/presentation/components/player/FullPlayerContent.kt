@@ -448,11 +448,15 @@ fun FullPlayerContent(
 
     val playerLayoutViewModel: PlayerLayoutViewModel = hiltViewModel()
     val playerLayout by playerLayoutViewModel.preferences.collectAsStateWithLifecycle()
-    val isExpressive = playerLayout?.layout == PlayerLayout.EXPRESSIVE &&
-        fitsExpressivePlayer(LocalWindowInfo.current.containerDpSize, LocalDensity.current.fontScale)
+    val fitsPortraitPlayer = fitsExpressivePlayer(
+        LocalWindowInfo.current.containerDpSize,
+        LocalDensity.current.fontScale
+    )
+    val isExpressive = playerLayout?.layout == PlayerLayout.EXPRESSIVE && fitsPortraitPlayer
+    val isWalkman = playerLayout?.layout == PlayerLayout.WALKMAN && fitsPortraitPlayer
     val isSquareCover = playerLayout?.squareCover == true
     // The top bar is on a darkened part of the cover then, whatever the theme.
-    val isCoverUnderTopBar = isExpressive && !isSquareCover
+    val isCoverUnderTopBar = (isExpressive || isWalkman) && !isSquareCover
     val topBarContentColor = if (isCoverUnderTopBar) Color.White else playerOnBaseColor
     val topBarSecondaryColor = if (isCoverUnderTopBar) {
         Color.White.copy(alpha = SecondaryOnPrimaryContainerAlpha)
@@ -788,15 +792,16 @@ fun FullPlayerContent(
             },
             onAddToPlaylistClick = { showAddToPlaylistSheet = true },
             isLiveStation = RadioStationMedia.isStation(song.id),
-            isExpressive = isExpressive
+            isExpressive = isExpressive || isWalkman,
+            walkmanStyle = isWalkman
         )
     }
 
     val portraitSongMetadataSection: @Composable () -> Unit = {
         FullPlayerSongMetadataSection(
-            isLarge = isExpressive,
+            isLarge = isExpressive || isWalkman,
             // A live station cannot be a favorite of the library.
-            trailingContent = if (isExpressive && !RadioStationMedia.isStation(song.id)) {
+            trailingContent = if ((isExpressive || isWalkman) && !RadioStationMedia.isStation(song.id)) {
                 { PlayerFavoriteButton(isFavoriteProvider = isFavoriteProvider, onToggle = onFavoriteToggle) }
             } else {
                 null
@@ -1119,6 +1124,39 @@ fun FullPlayerContent(
                     songMetadataSection = landscapeSongMetadataSection,
                     playerProgressSection = playerProgressSection,
                     controlsSection = controlsSection
+                )
+
+            } else if (isWalkman) {
+                WalkmanPlayerContent(
+                    isSquareCover = isSquareCover,
+                    paddingValues = paddingValues,
+                    backgroundColor = playerBackground,
+                    isOnCoverBackdrop = isOnCoverBackdrop,
+                    cover = { squareness ->
+                        ExpressiveCoverSection(
+                            gate = sectionGates.cover,
+                            squareness = squareness,
+                            song = song,
+                            currentPlaybackQueue = currentPlaybackQueue,
+                            currentMediaItemIndex = currentQueueIndex ?: currentMediaItemIndex,
+                            loadingTweaks = loadingTweaks,
+                            isSheetDragGestureActive = isSheetDragGestureActive,
+                            expansionFractionProvider = expansionFractionProvider,
+                            currentSheetState = currentSheetState,
+                            isPlayingProvider = isPlayingProvider,
+                            playWhenReadyProvider = playWhenReadyProvider,
+                            placeholderColor = placeholderColor,
+                            placeholderOnColor = placeholderOnColor,
+                            albumArtQuality = albumArtQuality,
+                            requestedScrollIndex = pendingCarouselIndex,
+                            onSongSelected = onAlbumSongSelected,
+                            onAlbumClick = onCoverAlbumClick,
+                            onCoverSeek = onCoverSeek
+                        )
+                    },
+                    songMetadata = portraitSongMetadataSection,
+                    playerProgress = playerProgressSection,
+                    controls = controlsSection
                 )
             } else if (isExpressive) {
                 ExpressivePlayerContent(
@@ -1470,7 +1508,9 @@ private fun FullPlayerControlsSection(
     onAddToPlaylistClick: () -> Unit,
     isLiveStation: Boolean,
     /** Larger transport buttons, and no favorite button in the toolbar: it is beside the title. */
-    isExpressive: Boolean
+    isExpressive: Boolean,
+    /** Applies the Walkman metal face without changing any playback action. */
+    walkmanStyle: Boolean = false
 ) {
     val transportHeight = if (isExpressive) ExpressiveTransportHeight else 80.dp
     val sectionHeight = transportHeight + 102.dp
@@ -1516,12 +1556,13 @@ private fun FullPlayerControlsSection(
                 spinAllowed = spinAllowed,
                 colorOtherButtons = transportSkipColors.container,
                 colorPlayPause = transportPlayPauseColors.container,
-                tintPlayPauseIcon = transportPlayPauseColors.content,
-                tintOtherIcons = transportSkipColors.content,
+                tintPlayPauseIcon = if (walkmanStyle) Color(0xFF252A2D) else transportPlayPauseColors.content,
+                tintOtherIcons = if (walkmanStyle) Color(0xFF252A2D) else transportSkipColors.content,
                 colorPreviousButton = transportSkipColors.container,
                 colorNextButton = transportSkipColors.container,
-                tintPreviousIcon = transportSkipColors.content,
-                tintNextIcon = transportSkipColors.content
+                tintPreviousIcon = if (walkmanStyle) Color(0xFF252A2D) else transportSkipColors.content,
+                tintNextIcon = if (walkmanStyle) Color(0xFF252A2D) else transportSkipColors.content,
+                walkmanStyle = walkmanStyle
             )
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -1644,7 +1685,8 @@ private fun FullPlayerControlsSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 4.dp)
-                    .padding(bottom = 6.dp)
+                    .padding(bottom = 6.dp),
+                walkmanStyle = walkmanStyle
             )
         }
     }

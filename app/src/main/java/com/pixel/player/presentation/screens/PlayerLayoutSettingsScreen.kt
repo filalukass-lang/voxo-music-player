@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
@@ -95,6 +98,7 @@ fun PlayerLayoutSettingsScreen(onBackClick: () -> Unit) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
                         .selectableGroup(),
                     horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)
                 ) {
@@ -103,14 +107,22 @@ fun PlayerLayoutSettingsScreen(onBackClick: () -> Unit) {
                         isSelected = preferences.layout == PlayerLayout.DEFAULT,
                         onClick = { viewModel.setLayout(PlayerLayout.DEFAULT) },
                         coverSquareness = null,
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier.width(136.dp)
                     )
                     LayoutPreview(
                         label = stringResource(R.string.player_layout_expressive),
                         isSelected = preferences.layout == PlayerLayout.EXPRESSIVE,
                         onClick = { viewModel.setLayout(PlayerLayout.EXPRESSIVE) },
                         coverSquareness = coverSquareness,
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier.width(136.dp)
+                    )
+                    LayoutPreview(
+                        label = stringResource(R.string.player_layout_walkman),
+                        isSelected = preferences.layout == PlayerLayout.WALKMAN,
+                        onClick = { viewModel.setLayout(PlayerLayout.WALKMAN) },
+                        coverSquareness = coverSquareness,
+                        walkmanStyle = true,
+                        modifier = Modifier.width(136.dp)
                     )
                 }
             }
@@ -129,7 +141,8 @@ fun PlayerLayoutSettingsScreen(onBackClick: () -> Unit) {
                         subtitle = stringResource(R.string.player_layout_square_cover_subtitle),
                         checked = preferences.squareCover,
                         onCheckedChange = viewModel::setSquareCover,
-                        enabled = preferences.layout == PlayerLayout.EXPRESSIVE,
+                        enabled = preferences.layout == PlayerLayout.EXPRESSIVE ||
+                            preferences.layout == PlayerLayout.WALKMAN,
                         leadingIcon = {
                             Icon(Icons.Rounded.CropSquare, null, tint = MaterialTheme.colorScheme.secondary)
                         }
@@ -147,7 +160,8 @@ private fun LayoutPreview(
     isSelected: Boolean,
     onClick: () -> Unit,
     coverSquareness: State<Float>?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    walkmanStyle: Boolean = false
 ) {
     val colors = MaterialTheme.colorScheme
     Column(
@@ -165,6 +179,17 @@ private fun LayoutPreview(
                 .clip(RoundedCornerShape(PreviewCorner))
                 .background(colors.primaryContainer)
                 .playerPicture(colors, coverSquareness)
+                .then(
+                    if (walkmanStyle) {
+                        Modifier.border(
+                            width = 6.dp,
+                            brush = Brush.verticalGradient(
+                                listOf(Color(0xFFF0F1F2), Color(0xFF777C80), Color(0xFFE5E6E7), Color(0xFF55595D))
+                            ),
+                            shape = RoundedCornerShape(10.dp)
+                        )
+                    } else Modifier
+                )
                 .border(
                     width = if (isSelected) 3.dp else 1.dp,
                     color = if (isSelected) colors.primary else colors.outlineVariant,

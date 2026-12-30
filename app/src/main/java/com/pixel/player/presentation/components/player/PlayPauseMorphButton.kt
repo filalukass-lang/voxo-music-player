@@ -20,10 +20,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposePath
@@ -32,6 +35,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
@@ -67,7 +71,8 @@ internal fun PlayPauseMorphButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     spinAllowed: Boolean = false,
-    interactionSource: MutableInteractionSource? = null
+    interactionSource: MutableInteractionSource? = null,
+    walkmanStyle: Boolean = false
 ) {
     val shapes = remember(shapeStyle) { PlayPauseMorphShapes(shapeStyle) }
     val progress = animateFloatAsState(
@@ -104,7 +109,33 @@ internal fun PlayPauseMorphButton(
                     // hides the wrap from one lobe to the next.
                     rotationZ = spinAngle.floatValue * fraction.coerceIn(0f, 1f)
                 }
-                .drawBehind { drawRect(animatedContainerColor.value) }
+                .drawBehind {
+                    if (walkmanStyle) {
+                        val corner = 12.dp.toPx()
+                        drawRoundRect(
+                            brush = Brush.verticalGradient(
+                                listOf(Color(0xFFF4F5F5), Color(0xFFBBC0C3), Color(0xFF737A7E), Color(0xFFDDE0E1))
+                            ),
+                            cornerRadius = CornerRadius(corner)
+                        )
+                        drawRoundRect(
+                            color = Color(0xFF252A2D).copy(alpha = 0.82f),
+                            topLeft = Offset(1.dp.toPx(), 1.dp.toPx()),
+                            size = Size(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()),
+                            cornerRadius = CornerRadius(corner),
+                            style = Stroke(width = 1.4.dp.toPx())
+                        )
+                        drawRoundRect(
+                            color = Color.White.copy(alpha = 0.72f),
+                            topLeft = Offset(2.dp.toPx(), 2.dp.toPx()),
+                            size = Size(size.width - 4.dp.toPx(), size.height - 4.dp.toPx()),
+                            cornerRadius = CornerRadius(corner - 1.dp.toPx()),
+                            style = Stroke(width = 0.9.dp.toPx())
+                        )
+                    } else {
+                        drawRect(animatedContainerColor.value)
+                    }
+                }
                 .indication(interaction, ripple())
         )
         MorphingPlayPauseIcon(
