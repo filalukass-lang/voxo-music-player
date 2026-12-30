@@ -63,7 +63,11 @@ class EqualizerAudioSink(
         const val MAX_FINITE_SAMPLE = Float.MAX_VALUE.toDouble()
     }
 
-    override fun configure(inputFormat: Format, specifiedBufferSize: Int, outputChannels: IntArray?) {
+    @Suppress("DEPRECATION")
+    override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
+        val inputFormat = audioSinkConfig.format
+        val specifiedBufferSize = audioSinkConfig.preferredBufferSizeOverride
+        val outputChannels = audioSinkConfig.outputChannelMapping?.toArray()
         val isPcm = inputFormat.sampleMimeType == MimeTypes.AUDIO_RAW &&
             bytesPerSample(inputFormat.pcmEncoding) > 0 &&
             inputFormat.channelCount > 0
@@ -90,9 +94,17 @@ class EqualizerAudioSink(
         visualizerTap?.configure(inputFormat.sampleRate, if (layout != null) 2 else channelCount, outputEncoding)
         if (layout != null) {
             val stereo = inputFormat.buildUpon().setChannelCount(2).setPcmEncoding(outputEncoding).build()
-            super.configure(stereo, specifiedBufferSize, null)
+            val downstreamConfig = AudioSink.AudioSinkConfig.Builder(stereo)
+                .setPreferredBufferSizeOverride(specifiedBufferSize)
+                .setMediaPeriodId(audioSinkConfig.mediaPeriodId)
+                .setTimeline(audioSinkConfig.timeline)
+                .setOutputChannelMapping(null)
+                .build()
+            super.configure(downstreamConfig)
         } else {
-            super.configure(inputFormat, specifiedBufferSize, outputChannels)
+            // Preserve the complete Media3 configuration unchanged when no internal remapping
+            // is needed. The new AudioSinkConfig API replaces the deprecated three-argument call.
+            super.configure(audioSinkConfig)
         }
     }
 
