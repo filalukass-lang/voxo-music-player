@@ -8,7 +8,6 @@ import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -185,10 +184,7 @@ class HiResSampleRateCapAudioProcessorTest {
     private fun processPcm16Tone(frequencyHz: Double, amplitude: Double): List<Int> {
         val processor = HiResSampleRateCapAudioProcessor()
         processor.configure(AudioFormat(384_000, 2, C.ENCODING_PCM_16BIT))
-        processor.queueInput(
-            ByteBuffer.wrap(pcm16SineBytes(frequencyHz, amplitude, frames = 2_048))
-                .asDirectNativeBuffer()
-        )
+        processor.queueInput(pcm16SineBytes(frequencyHz, amplitude, frames = 2_048).asDirectNativeBuffer())
         return readShorts(processor.getOutput())
     }
 
