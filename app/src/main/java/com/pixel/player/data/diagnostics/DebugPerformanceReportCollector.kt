@@ -235,7 +235,8 @@ class DebugPerformanceReportCollector @Inject constructor(
         audioTrackInitializationCount =
             metrics.counters[PerformanceMetrics.Counters.AUDIO_TRACK_INITIALIZATIONS] ?: 0L,
         audioUnderrunCount = metrics.counters[PerformanceMetrics.Counters.AUDIO_UNDERRUNS] ?: 0L,
-        audioSinkErrorCount = metrics.counters[PerformanceMetrics.Counters.AUDIO_SINK_ERRORS] ?: 0L
+        audioSinkErrorCount = metrics.counters[PerformanceMetrics.Counters.AUDIO_SINK_ERRORS] ?: 0L,
+        audioCodecErrorCount = metrics.counters[PerformanceMetrics.Counters.AUDIO_CODEC_ERRORS] ?: 0L
     )
 
     private fun collectControllers(metrics: PerformanceMetrics.Snapshot): ControllerSection =
