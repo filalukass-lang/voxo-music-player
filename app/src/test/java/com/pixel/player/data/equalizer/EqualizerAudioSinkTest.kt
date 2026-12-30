@@ -205,6 +205,26 @@ class EqualizerAudioSinkTest {
     }
 
     @Test
+    fun surroundDownmix_clearsExplicitFivePointOneMaskForStereoOutput() {
+        val downmixing = EqualizerAudioSink(delegate, settings, downmixSurround = true)
+        val fivePointOne = pcmFormat(C.ENCODING_PCM_16BIT, channels = 6)
+            .buildUpon()
+            .setChannelMask(android.media.AudioFormat.CHANNEL_OUT_5POINT1)
+            .build()
+
+        downmixing.configure(AudioSink.AudioSinkConfig.Builder(fivePointOne).build())
+
+        verify {
+            delegate.configure(match {
+                it.format.channelCount == 2 &&
+                    it.format.channelMask == Format.NO_VALUE &&
+                    it.preferredBufferSizeOverride == 0 &&
+                    it.outputChannelMapping == null
+            })
+        }
+    }
+
+    @Test
     fun surroundDownmix_followsTheDecodersChannelOrder() {
         acceptEveryBuffer()
         val downmixing = EqualizerAudioSink(delegate, settings, downmixSurround = true)
