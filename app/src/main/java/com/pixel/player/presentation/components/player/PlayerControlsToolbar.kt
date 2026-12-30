@@ -25,6 +25,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DropdownMenuPopup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -282,7 +283,7 @@ private fun ToolbarIcon(icon: Painter, walkmanStyle: Boolean = false) {
     Icon(
         painter = icon,
         contentDescription = null,
-        tint = if (walkmanStyle) Color.Transparent else androidx.compose.ui.graphics.Color.Unspecified,
+        tint = if (walkmanStyle) Color.Transparent else LocalContentColor.current,
         modifier = Modifier.size(24.dp)
     )
 }
@@ -312,7 +313,8 @@ private fun ToolbarMenuButton(
             checkedContainerColor = activeAction?.checkedContainerColor ?: containerColor,
             checkedContentColor = activeAction?.checkedContentColor ?: contentColor,
             onClick = { isMenuOpen = true },
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
+            walkmanStyle = walkmanStyle
         )
         PlayerSheetTheme {
             DropdownMenuPopup(expanded = isMenuOpen, onDismissRequest = { isMenuOpen = false }) {
