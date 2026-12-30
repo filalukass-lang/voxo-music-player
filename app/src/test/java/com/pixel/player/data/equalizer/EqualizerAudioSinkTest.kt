@@ -4,6 +4,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.exoplayer.audio.AudioSink
+import com.google.common.primitives.ImmutableIntArray
 import com.google.common.truth.Truth.assertThat
 import com.pixel.player.data.preferences.SurroundDownmixLevel
 import io.mockk.every
@@ -34,6 +35,18 @@ class EqualizerAudioSinkTest {
         assertThat(sink.handleBuffer(input, 0, 1)).isTrue()
 
         assertThat(forwarded.single()).isSameInstanceAs(input)
+    }
+
+    @Test
+    fun configureWithoutDownmix_forwardsTheOriginalMedia3ConfigUnchanged() {
+        val config = AudioSink.AudioSinkConfig.Builder(pcmFormat(C.ENCODING_PCM_16BIT))
+            .setPreferredBufferSizeOverride(4_096)
+            .setOutputChannelMapping(ImmutableIntArray.of(1, 0))
+            .build()
+
+        sink.configure(config)
+
+        verify { delegate.configure(match { it == config }) }
     }
 
     @Test
@@ -171,7 +184,13 @@ class EqualizerAudioSinkTest {
         settings.value = AudioEffectsSettings(crossfeedEnabled = true, crossfeedLevel = CrossfeedLevel.STRONG)
         val downmixing = EqualizerAudioSink(delegate, settings, downmixSurround = true)
         downmixing.configure(pcmFormat(C.ENCODING_PCM_16BIT, channels = 6), 0, null)
-        verify { delegate.configure(match { it.channelCount == 2 }, 0, null) }
+        verify {
+            delegate.configure(match {
+                it.format.channelCount == 2 &&
+                    it.preferredBufferSizeOverride == 0 &&
+                    it.outputChannelMapping == null
+            })
+        }
         val frames = 4_800
         val frontLeftOnly = ShortArray(frames * 6) { i ->
             if (i % 6 == 0) (10_000 * sin(2 * PI * 100 * (i / 6) / 48_000)).roundToInt().toShort() else 0
