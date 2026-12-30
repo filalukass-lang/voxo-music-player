@@ -39,7 +39,7 @@ class EqualizerAudioSink(
     private val settings: StateFlow<AudioEffectsSettings>,
     private val downmixSurround: Boolean = false,
     private val downmixLevel: () -> SurroundDownmixLevel = { SurroundDownmixLevel.CLIP_SAFE },
-    private val resampleHiResBeforeFloatOutput: Boolean = false,
+    private val resampleHiResBeforeSink: Boolean = false,
     private val visualizerTap: PcmTap? = null,
 ) : ForwardingAudioSink(sink) {
 
@@ -98,14 +98,14 @@ class EqualizerAudioSink(
         }
         // This sink sits before DefaultAudioSink so it can also process hi-res PCM when Media3
         // selects float output (a mode in which Media3 intentionally bypasses its processor chain).
-        // Keep this path opt-in for PCM Float only; bit-perfect USB and the ordinary PCM chain keep
-        // their existing routes.
+        // This runs before any precision-reducing stage for System Default and PCM Float. Direct
+        // output and bit-perfect USB deliberately keep their unmodified routes.
         val formatAfterDownmix = if (layout != null) {
             inputFormat.buildUpon().setChannelCount(2).setPcmEncoding(outputEncoding).build()
         } else {
             inputFormat
         }
-        val sinkFormat = if (resampleHiResBeforeFloatOutput && isPcm) {
+        val sinkFormat = if (resampleHiResBeforeSink && isPcm) {
             val cappedFormat = sampleRateCap.configure(AudioFormat(formatAfterDownmix))
             sampleRateCapActive = sampleRateCap.isActive()
             sampleRateCap.flush()
