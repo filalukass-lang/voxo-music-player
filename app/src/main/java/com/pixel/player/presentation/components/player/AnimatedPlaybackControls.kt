@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
@@ -83,6 +84,7 @@ fun AnimatedPlaybackControls(
     tintNextIcon: Color = tintOtherIcons,
     playPauseIconSize: Dp = 36.dp,
     iconSize: Dp = 32.dp,
+    walkmanStyle: Boolean = false
 ) {
     val isPlaying = isPlayingProvider()
     var lastClicked by remember { mutableStateOf<PlaybackButtonType?>(null) }
@@ -182,8 +184,8 @@ fun AnimatedPlaybackControls(
         content = {
             Box(
                 modifier = Modifier
-                    .clip(CircleShape)
-                    .drawBehind { drawRect(previousButtonColor.value) }
+                    .clip(if (walkmanStyle) RoundedCornerShape(9.dp) else CircleShape)
+                    .drawBehind { if (!walkmanStyle) drawRect(previousButtonColor.value) }
                     .clickable(interactionSource = previousInteraction) {
                         lastClicked = PlaybackButtonType.PREVIOUS
                         squeeze.click(PlaybackButtonType.PREVIOUS)
@@ -195,7 +197,7 @@ fun AnimatedPlaybackControls(
                 Icon(
                     imageVector = Icons.Rounded.SkipPrevious,
                     contentDescription = stringResource(R.string.previous_track),
-                    tint = tintPreviousIcon,
+                    tint = if (walkmanStyle) Color.Transparent else tintPreviousIcon,
                     modifier = Modifier.size(iconSize)
                 )
             }
@@ -221,13 +223,14 @@ fun AnimatedPlaybackControls(
                 iconSize = playPauseIconSize,
                 shapeStyle = playPauseShapeStyle,
                 spinAllowed = spinAllowed,
-                interactionSource = playPauseInteraction
+                interactionSource = playPauseInteraction,
+                walkmanStyle = walkmanStyle
             )
 
             Box(
                 modifier = Modifier
-                    .clip(CircleShape)
-                    .drawBehind { drawRect(nextButtonColor.value) }
+                    .clip(if (walkmanStyle) RoundedCornerShape(9.dp) else CircleShape)
+                    .drawBehind { if (!walkmanStyle) drawRect(nextButtonColor.value) }
                     .clickable(interactionSource = nextInteraction) {
                         lastClicked = PlaybackButtonType.NEXT
                         squeeze.click(PlaybackButtonType.NEXT)
@@ -239,7 +242,7 @@ fun AnimatedPlaybackControls(
                 Icon(
                     imageVector = Icons.Rounded.SkipNext,
                     contentDescription = stringResource(R.string.next_track),
-                    tint = tintNextIcon,
+                    tint = if (walkmanStyle) Color.Transparent else tintNextIcon,
                     modifier = Modifier.size(iconSize)
                 )
             }
@@ -248,7 +251,7 @@ fun AnimatedPlaybackControls(
         // Weights are read during layout so the press stretch relayouts instead of
         // recomposing the controls on every frame.
         val weights = floatArrayOf(prevWeight.value, playWeight.value, nextWeight.value)
-        val gap = ButtonGap.roundToPx()
+        val gap = if (walkmanStyle) 4.dp.roundToPx() else ButtonGap.roundToPx()
         val available = (constraints.maxWidth - gap * (measurables.size - 1)).coerceAtLeast(0)
         val totalWeight = weights.sum()
         var cumulativeWeight = 0f
