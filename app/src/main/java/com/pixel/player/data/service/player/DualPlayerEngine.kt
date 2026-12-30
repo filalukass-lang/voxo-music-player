@@ -1816,6 +1816,7 @@ class DualPlayerEngine @Inject constructor(
                     effects.settings,
                     downmixSurround = !outputMode.keepsSurround,
                     downmixLevel = { surroundDownmix.level.value },
+                    resampleHiResBeforeFloatOutput = outputMode == AudioOutputMode.PCM_FLOAT,
                     visualizerTap = visualizerTap.newPlayerTap()
                 )
             }
