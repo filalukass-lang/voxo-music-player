@@ -105,7 +105,7 @@ data class DebugPerformanceReport(
         kv("Last observed AudioTrack sample rate", playback.outputSampleRateHz?.let { "${it} Hz" } ?: NOT_OBSERVED)
         kv("Last observed AudioTrack encoding", playback.outputEncoding?.let(::pcmEncodingLabel) ?: NOT_OBSERVED)
         kv("Last observed AudioTrack channel config", playback.outputChannelConfig?.let { "0x${it.toString(16)}" } ?: NOT_OBSERVED)
-        kv("Last observed AudioTrack buffer", playback.outputBufferSizeBytes?.let(::bytes) ?: NOT_OBSERVED)
+        kv("Last observed AudioTrack buffer", playback.outputBufferSizeBytes?.toLong()?.let(::bytes) ?: NOT_OBSERVED)
         kv("Last observed AudioTrack offload", playback.outputOffload?.toString() ?: NOT_OBSERVED)
         kv("Last observed AudioTrack tunneling", playback.outputTunneling?.toString() ?: NOT_OBSERVED)
         kv("AudioTrack initializations since app launch", playback.audioTrackInitializationCount.toString())
