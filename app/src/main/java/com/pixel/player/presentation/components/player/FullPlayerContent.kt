@@ -448,18 +448,29 @@ fun FullPlayerContent(
 
     val playerLayoutViewModel: PlayerLayoutViewModel = hiltViewModel()
     val playerLayout by playerLayoutViewModel.preferences.collectAsStateWithLifecycle()
-    val isExpressive = playerLayout?.layout == PlayerLayout.EXPRESSIVE &&
-        fitsExpressivePlayer(LocalWindowInfo.current.containerDpSize, LocalDensity.current.fontScale)
+    val fitsPortraitPlayer = fitsExpressivePlayer(
+        LocalWindowInfo.current.containerDpSize,
+        LocalDensity.current.fontScale
+    )
+    val isExpressive = playerLayout?.layout == PlayerLayout.EXPRESSIVE && fitsPortraitPlayer
+    val isWalkman = playerLayout?.layout == PlayerLayout.WALKMAN && fitsPortraitPlayer
     val isSquareCover = playerLayout?.squareCover == true
-    // The top bar is on a darkened part of the cover then, whatever the theme.
     val isCoverUnderTopBar = isExpressive && !isSquareCover
-    val topBarContentColor = if (isCoverUnderTopBar) Color.White else playerOnBaseColor
-    val topBarSecondaryColor = if (isCoverUnderTopBar) {
-        Color.White.copy(alpha = SecondaryOnPrimaryContainerAlpha)
-    } else {
-        playerSecondaryColor
+    val topBarContentColor = when {
+        isWalkman -> WalkmanInk
+        isCoverUnderTopBar -> Color.White
+        else -> playerOnBaseColor
     }
-    val topBarButtonColor = playerOnAccentColor.copy(alpha = if (isCoverUnderTopBar) 0.9f else 0.7f)
+    val topBarSecondaryColor = when {
+        isWalkman -> WalkmanInk.copy(alpha = 0.78f)
+        isCoverUnderTopBar -> Color.White.copy(alpha = SecondaryOnPrimaryContainerAlpha)
+        else -> playerSecondaryColor
+    }
+    val topBarButtonColor = if (isWalkman) {
+        Color.Transparent
+    } else {
+        playerOnAccentColor.copy(alpha = if (isCoverUnderTopBar) 0.9f else 0.7f)
+    }
     LightStatusBarIcons(active = isCoverUnderTopBar && allowRealtimeUpdates && !showLyricsSheet)
 
     val onLyricsClick = {
@@ -788,7 +799,7 @@ fun FullPlayerContent(
             },
             onAddToPlaylistClick = { showAddToPlaylistSheet = true },
             isLiveStation = RadioStationMedia.isStation(song.id),
-            isExpressive = isExpressive
+            isExpressive = isExpressive || isWalkman
         )
     }
 
@@ -796,7 +807,7 @@ fun FullPlayerContent(
         FullPlayerSongMetadataSection(
             isLarge = isExpressive,
             // A live station cannot be a favorite of the library.
-            trailingContent = if (isExpressive && !RadioStationMedia.isStation(song.id)) {
+            trailingContent = if ((isExpressive || isWalkman) && !RadioStationMedia.isStation(song.id)) {
                 { PlayerFavoriteButton(isFavoriteProvider = isFavoriteProvider, onToggle = onFavoriteToggle) }
             } else {
                 null
@@ -960,14 +971,14 @@ fun FullPlayerContent(
                                 modifier = Modifier
                                     .size(42.dp)
                                     .clip(CircleShape)
-                                    .background(topBarButtonColor)
+                                    .background(if (isWalkman) Color.Transparent else topBarButtonColor)
                                     .clickable(onClick = onCollapse),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.rounded_keyboard_arrow_down_24),
                                     contentDescription = stringResource(R.string.presentation_batch_g_player_cd_collapse),
-                                    tint = playerAccentColor
+                                    tint = if (isWalkman) Color.Transparent else playerAccentColor
                                 )
                             }
                         }
@@ -1000,7 +1011,7 @@ fun FullPlayerContent(
                                     modifier = Modifier
                                         .size(actionSize)
                                         .clip(CircleShape)
-                                        .background(topBarButtonColor)
+                                        .background(if (isWalkman) Color.Transparent else topBarButtonColor)
                                         .clickable {
                                             val positionMs = currentPositionProvider()
                                             bookmarkDraft = BookmarkDraft.of(
@@ -1018,7 +1029,7 @@ fun FullPlayerContent(
                                     Icon(
                                         imageVector = Icons.Rounded.Bookmark,
                                         contentDescription = stringResource(R.string.audio_bookmarks_cd_add),
-                                        tint = playerAccentColor
+                                        tint = if (isWalkman) WalkmanInk else playerAccentColor
                                     )
                                 }
                             }
@@ -1119,6 +1130,13 @@ fun FullPlayerContent(
                     songMetadataSection = landscapeSongMetadataSection,
                     playerProgressSection = playerProgressSection,
                     controlsSection = controlsSection
+                )
+            } else if (isWalkman) {
+                WalkmanPlayerContent(
+                    cover = { modifier -> albumCoverSection(modifier, null) },
+                    songMetadata = portraitSongMetadataSection,
+                    playerProgress = playerProgressSection,
+                    controls = controlsSection
                 )
             } else if (isExpressive) {
                 ExpressivePlayerContent(
