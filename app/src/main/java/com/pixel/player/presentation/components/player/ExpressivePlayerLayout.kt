@@ -27,9 +27,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
@@ -118,6 +120,42 @@ internal fun placeExpressiveCover(
     )
 }
 
+
+/** Subtle decorative silk-like ribbons used only by the optional VOXO Aurora layout. */
+private fun Modifier.voxoAuroraWaveBackground(): Modifier = drawWithCache {
+    val w = size.width
+    val h = size.height
+    val centerY = h * 0.69f
+    val red = Color(0xFFFF3158)
+    val rose = Color(0xFFFF8EA3)
+    val silver = Color(0xFFD8C4C9)
+    val redRibbon = Path().apply {
+        moveTo(-w * 0.08f, centerY + h * 0.015f)
+        cubicTo(w * 0.15f, centerY - h * 0.08f, w * 0.28f, centerY + h * 0.12f, w * 0.48f, centerY + h * 0.015f)
+        cubicTo(w * 0.68f, centerY - h * 0.095f, w * 0.82f, centerY + h * 0.105f, w * 1.08f, centerY - h * 0.015f)
+    }
+    val roseRibbon = Path().apply {
+        moveTo(-w * 0.08f, centerY + h * 0.075f)
+        cubicTo(w * 0.2f, centerY - h * 0.005f, w * 0.37f, centerY + h * 0.16f, w * 0.58f, centerY + h * 0.045f)
+        cubicTo(w * 0.77f, centerY - h * 0.035f, w * 0.9f, centerY + h * 0.105f, w * 1.08f, centerY + h * 0.025f)
+    }
+    val silverRibbon = Path().apply {
+        moveTo(-w * 0.08f, centerY - h * 0.025f)
+        cubicTo(w * 0.16f, centerY - h * 0.13f, w * 0.33f, centerY + h * 0.07f, w * 0.52f, centerY - h * 0.015f)
+        cubicTo(w * 0.73f, centerY - h * 0.12f, w * 0.88f, centerY + h * 0.06f, w * 1.08f, centerY - h * 0.04f)
+    }
+    val redBrush = Brush.horizontalGradient(listOf(Color.Transparent, red.copy(alpha = 0.85f), rose.copy(alpha = 0.55f), Color.Transparent))
+    val silverBrush = Brush.horizontalGradient(listOf(Color.Transparent, silver.copy(alpha = 0.62f), Color.Transparent))
+    onDrawBehind {
+        drawPath(redRibbon, redBrush, style = Stroke(width = 22.dp.toPx()), alpha = 0.11f)
+        drawPath(roseRibbon, redBrush, style = Stroke(width = 12.dp.toPx()), alpha = 0.12f)
+        drawPath(redRibbon, redBrush, style = Stroke(width = 2.4.dp.toPx()), alpha = 0.75f)
+        drawPath(roseRibbon, redBrush, style = Stroke(width = 1.5.dp.toPx()), alpha = 0.52f)
+        drawPath(silverRibbon, silverBrush, style = Stroke(width = 1.8.dp.toPx()), alpha = 0.48f)
+        drawCircle(red.copy(alpha = 0.08f), radius = w * 0.5f, center = androidx.compose.ui.geometry.Offset(w * 0.8f, centerY))
+    }
+}
+
 /**
  * The full player with its cover up to the edges of the screen, under the status bar and the top
  * bar. With [isSquareCover] the cover is inset instead. [cover] gets how far it is on the way from
@@ -126,6 +164,7 @@ internal fun placeExpressiveCover(
 @Composable
 internal fun ExpressivePlayerContent(
     isSquareCover: Boolean,
+    isVoxoAurora: Boolean = false,
     paddingValues: PaddingValues,
     backgroundColor: Color,
     isOnCoverBackdrop: Boolean,
@@ -148,7 +187,8 @@ internal fun ExpressivePlayerContent(
                     squareness = squareness,
                     background = background,
                     isOnCoverBackdrop = isOnCoverBackdrop,
-                    topBarHeight = paddingValues.calculateTopPadding()
+                    topBarHeight = paddingValues.calculateTopPadding(),
+                    isVoxoAurora = isVoxoAurora
                 )
             ) {
                 cover(squareness)
@@ -157,7 +197,9 @@ internal fun ExpressivePlayerContent(
             Box { playerProgress() }
             Box { controls() }
         },
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier
+            .fillMaxSize()
+            .then(if (isVoxoAurora) Modifier.voxoAuroraWaveBackground() else Modifier)
     ) { (coverMeasurable, metadataMeasurable, progressMeasurable, controlsMeasurable), constraints ->
         val width = constraints.maxWidth
         val height = constraints.maxHeight
@@ -209,7 +251,8 @@ private fun Modifier.meltingCover(
     squareness: State<Float>,
     background: State<Color>,
     isOnCoverBackdrop: Boolean,
-    topBarHeight: Dp
+    topBarHeight: Dp,
+    isVoxoAurora: Boolean = false
 ): Modifier = this
     .graphicsLayer {
         compositingStrategy = if (isOnCoverBackdrop && squareness.value < 1f) {
@@ -222,6 +265,11 @@ private fun Modifier.meltingCover(
         val meltTop = size.height * (1f - MELT_FRACTION)
         val melt = Brush.verticalGradient(*MeltStops, startY = meltTop, endY = size.height)
         val meltSize = Size(size.width, size.height - meltTop)
+        val auroraAura = Brush.radialGradient(
+            colors = listOf(Color.Transparent, Color(0x55FF3158), Color.Transparent),
+            center = Offset(size.width * 0.5f, size.height * 0.5f),
+            radius = size.width * 0.72f
+        )
         val scrimHeight = (topBarHeight + TopScrimFade).toPx()
         val scrim = Brush.verticalGradient(
             0f to Color.Black.copy(alpha = TOP_SCRIM_ALPHA),
@@ -235,6 +283,7 @@ private fun Modifier.meltingCover(
         var tint: ColorFilter? = null
 
         onDrawWithContent {
+            if (isVoxoAurora) drawRect(brush = auroraAura)
             drawContent()
             val strength = 1f - squareness.value
             if (strength <= 0f) return@onDrawWithContent

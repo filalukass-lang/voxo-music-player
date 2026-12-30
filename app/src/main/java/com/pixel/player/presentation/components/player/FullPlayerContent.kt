@@ -401,29 +401,66 @@ fun FullPlayerContent(
 
     val totalDurationValue = totalDurationProvider()
 
-    val playerOnBaseColor = LocalMaterialTheme.current.onPrimaryContainer
-    val playerAccentColor = LocalMaterialTheme.current.primary
-    val playerOnAccentColor = LocalMaterialTheme.current.onPrimary
+    val playerLayoutViewModel: PlayerLayoutViewModel = hiltViewModel()
+    val playerLayout by playerLayoutViewModel.preferences.collectAsStateWithLifecycle()
+    val fitsExpressive = fitsExpressivePlayer(
+        LocalWindowInfo.current.containerDpSize,
+        LocalDensity.current.fontScale
+    )
+    val isVoxoAurora = playerLayout?.layout == PlayerLayout.VOXO_AURORA && fitsExpressive
+    val isExpressive = (playerLayout?.layout == PlayerLayout.EXPRESSIVE || isVoxoAurora) && fitsExpressive
+    val isSquareCover = isVoxoAurora || playerLayout?.squareCover == true
+
+    val sourcePlayerColorScheme = LocalMaterialTheme.current
+    val playerColorScheme = if (isVoxoAurora) {
+        sourcePlayerColorScheme.copy(
+            primary = Color(0xFFFF3158),
+            onPrimary = Color.White,
+            primaryContainer = Color(0xFF100B0F),
+            onPrimaryContainer = Color(0xFFF8F4F5),
+            secondary = Color(0xFFFF8EA3),
+            onSecondary = Color(0xFF300913),
+            secondaryContainer = Color(0xFF35131D),
+            onSecondaryContainer = Color(0xFFFFDFE5),
+            tertiary = Color(0xFFC17A8A),
+            onTertiary = Color(0xFF210C12),
+            tertiaryContainer = Color(0xFF42212C),
+            onTertiaryContainer = Color(0xFFFFD9E1),
+            background = Color(0xFF08080A),
+            onBackground = Color.White,
+            surface = Color(0xFF09090B),
+            onSurface = Color(0xFFF8F4F5),
+            surfaceVariant = Color(0xFF1E1A1D),
+            onSurfaceVariant = Color(0xFFCAC1C4),
+            outline = Color(0xFF5D4B51),
+            outlineVariant = Color(0xFF34272D)
+        )
+    } else {
+        sourcePlayerColorScheme
+    }
+    val playerOnBaseColor = playerColorScheme.onPrimaryContainer
+    val playerAccentColor = playerColorScheme.primary
+    val playerOnAccentColor = playerColorScheme.onPrimary
     val playerSecondaryColor = if (isOnCoverBackdrop) {
         playerOnBaseColor
     } else {
         playerOnBaseColor.copy(alpha = SecondaryOnPrimaryContainerAlpha)
     }
-    val playerBackground = LocalMaterialTheme.current.primaryContainer
+    val playerBackground = playerColorScheme.primaryContainer
     val transportPlayPauseColors = playPauseButtonColors(
-        colorScheme = LocalMaterialTheme.current,
+        colorScheme = playerColorScheme,
         backgroundLuminance = if (isOnCoverBackdrop) {
             backdropLuminanceRange(playerBackground)
         } else {
             playerBackground.luminance().let { it..it }
         }
     )
-    val transportSkipColors = expressiveSkipButtonColors(LocalMaterialTheme.current)
+    val transportSkipColors = expressiveSkipButtonColors(playerColorScheme)
     val transportSkipButtonColors = TransportButtonColors(
         container = playerAccentColor,
         content = playerOnAccentColor
     )
-    val progressActiveColor = playerOnBaseColor
+    val progressActiveColor = if (isVoxoAurora) playerAccentColor else playerOnBaseColor
 
     val placeholderColor = playerOnBaseColor.copy(alpha = 0.1f)
     val placeholderOnColor = playerOnBaseColor.copy(alpha = 0.2f)
@@ -446,11 +483,6 @@ fun FullPlayerContent(
     val controlsScroll = rememberScrollState()
     val sectionGates = remember { SectionGates() }
 
-    val playerLayoutViewModel: PlayerLayoutViewModel = hiltViewModel()
-    val playerLayout by playerLayoutViewModel.preferences.collectAsStateWithLifecycle()
-    val isExpressive = playerLayout?.layout == PlayerLayout.EXPRESSIVE &&
-        fitsExpressivePlayer(LocalWindowInfo.current.containerDpSize, LocalDensity.current.fontScale)
-    val isSquareCover = playerLayout?.squareCover == true
     // The top bar is on a darkened part of the cover then, whatever the theme.
     val isCoverUnderTopBar = isExpressive && !isSquareCover
     val topBarContentColor = if (isCoverUnderTopBar) Color.White else playerOnBaseColor
@@ -843,6 +875,7 @@ fun FullPlayerContent(
         )
     }
 
+    CompositionLocalProvider(LocalMaterialTheme provides playerColorScheme) {
     Scaffold(
         containerColor = Color.Transparent,
         // Without the keyboard: it belongs to a dialog above, and would squeeze the player behind it.
@@ -1123,6 +1156,7 @@ fun FullPlayerContent(
             } else if (isExpressive) {
                 ExpressivePlayerContent(
                     isSquareCover = isSquareCover,
+                    isVoxoAurora = isVoxoAurora,
                     paddingValues = paddingValues,
                     backgroundColor = playerBackground,
                     isOnCoverBackdrop = isOnCoverBackdrop,
@@ -1263,6 +1297,7 @@ fun FullPlayerContent(
             playerViewModel = playerViewModel,
             onDismiss = { showAddToPlaylistSheet = false }
         )
+    }
     }
 }
 

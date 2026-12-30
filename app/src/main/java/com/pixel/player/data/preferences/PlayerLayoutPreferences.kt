@@ -16,7 +16,10 @@ enum class PlayerLayout(val storageKey: String) {
     DEFAULT("default"),
 
     /** The cover runs to the edges of the screen, above large song details and controls. */
-    EXPRESSIVE("expressive");
+    EXPRESSIVE("expressive"),
+
+    /** A red-accented cinematic player with a rounded album cover and flowing aurora artwork. */
+    VOXO_AURORA("voxo_aurora");
 
     companion object {
         fun fromStorageKey(key: String?): PlayerLayout = entries.firstOrNull { it.storageKey == key } ?: DEFAULT
