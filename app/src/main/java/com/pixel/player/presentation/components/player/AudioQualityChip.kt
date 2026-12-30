@@ -95,6 +95,7 @@ internal fun AudioQualityChip(
     contentColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    touchTargetSize: androidx.compose.ui.unit.Dp = AudioQualityChipTouchHeight
 ) {
     val transition = updateTransition(quality, label = "audioQualityChip")
     transition.AnimatedVisibility(
@@ -110,8 +111,8 @@ internal fun AudioQualityChip(
         val chipContentColor = contentColor.copy(alpha = 0.96f)
         Box(
             modifier = Modifier
-                .heightIn(min = AudioQualityChipTouchHeight)
-                .widthIn(min = AudioQualityChipTouchHeight)
+                .heightIn(min = touchTargetSize)
+                .widthIn(min = touchTargetSize)
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,

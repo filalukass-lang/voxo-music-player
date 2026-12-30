@@ -9,6 +9,7 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,13 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -192,7 +187,7 @@ fun AnimatedPlaybackControls(
                 modifier = Modifier
                     .clip(if (walkmanStyle) RoundedCornerShape(10.dp) else CircleShape)
                     .drawBehind {
-                        if (walkmanStyle) drawWalkmanMetalFace() else drawRect(previousButtonColor.value)
+                        if (walkmanStyle) drawWalkmanTransportKey() else drawRect(previousButtonColor.value)
                     }
                     .clickable(interactionSource = previousInteraction) {
                         lastClicked = PlaybackButtonType.PREVIOUS
@@ -206,7 +201,7 @@ fun AnimatedPlaybackControls(
                     imageVector = Icons.Rounded.SkipPrevious,
                     contentDescription = stringResource(R.string.previous_track),
                     tint = tintPreviousIcon,
-                    modifier = Modifier.size(iconSize)
+                    modifier = Modifier.size(iconSize).offset(y = if (walkmanStyle) 9.dp else 0.dp)
                 )
             }
 
@@ -239,7 +234,7 @@ fun AnimatedPlaybackControls(
                 modifier = Modifier
                     .clip(if (walkmanStyle) RoundedCornerShape(10.dp) else CircleShape)
                     .drawBehind {
-                        if (walkmanStyle) drawWalkmanMetalFace() else drawRect(nextButtonColor.value)
+                        if (walkmanStyle) drawWalkmanTransportKey() else drawRect(nextButtonColor.value)
                     }
                     .clickable(interactionSource = nextInteraction) {
                         lastClicked = PlaybackButtonType.NEXT
@@ -253,7 +248,7 @@ fun AnimatedPlaybackControls(
                     imageVector = Icons.Rounded.SkipNext,
                     contentDescription = stringResource(R.string.next_track),
                     tint = tintNextIcon,
-                    modifier = Modifier.size(iconSize)
+                    modifier = Modifier.size(iconSize).offset(y = if (walkmanStyle) 9.dp else 0.dp)
                 )
             }
         }
@@ -261,7 +256,7 @@ fun AnimatedPlaybackControls(
         // Weights are read during layout so the press stretch relayouts instead of
         // recomposing the controls on every frame.
         val weights = floatArrayOf(prevWeight.value, playWeight.value, nextWeight.value)
-        val gap = ButtonGap.roundToPx()
+        val gap = if (walkmanStyle) 4.dp.roundToPx() else ButtonGap.roundToPx()
         val available = (constraints.maxWidth - gap * (measurables.size - 1)).coerceAtLeast(0)
         val totalWeight = weights.sum()
         var cumulativeWeight = 0f
@@ -334,27 +329,3 @@ private const val PLAY_PAUSE_CONFIRM_TIMEOUT_MS = 1_000L
 
 
 
-/** Brushed steel key with a dark lower bevel; used only by the optional Walkman skin. */
-private fun DrawScope.drawWalkmanMetalFace() {
-    val corner = 10.dp.toPx()
-    drawRoundRect(
-        brush = Brush.verticalGradient(
-            listOf(Color(0xFFF4F5F5), Color(0xFFB8BDC0), Color(0xFF737A7E), Color(0xFFD8DBDD))
-        ),
-        cornerRadius = CornerRadius(corner)
-    )
-    drawRoundRect(
-        color = Color(0xFF262B2E).copy(alpha = 0.78f),
-        topLeft = Offset(1.dp.toPx(), 1.dp.toPx()),
-        size = Size(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()),
-        cornerRadius = CornerRadius(corner),
-        style = Stroke(width = 1.4.dp.toPx())
-    )
-    drawRoundRect(
-        color = Color.White.copy(alpha = 0.72f),
-        topLeft = Offset(2.dp.toPx(), 2.dp.toPx()),
-        size = Size(size.width - 4.dp.toPx(), size.height - 4.dp.toPx()),
-        cornerRadius = CornerRadius(corner - 1.dp.toPx()),
-        style = Stroke(width = 0.9.dp.toPx())
-    )
-}

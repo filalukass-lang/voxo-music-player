@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.material3.Icon
@@ -374,7 +375,11 @@ internal fun ExpressiveCoverSection(
 
 /** The favorite button beside the large title. */
 @Composable
-internal fun PlayerFavoriteButton(isFavoriteProvider: () -> Boolean, onToggle: () -> Unit) {
+internal fun PlayerFavoriteButton(
+    isFavoriteProvider: () -> Boolean,
+    onToggle: () -> Unit,
+    walkmanStyle: Boolean = false
+) {
     val scheme = LocalMaterialTheme.current
     val colors = remember(scheme) { PlayerToolbarColors(scheme) }
     val isFavorite = isFavoriteProvider()
@@ -383,14 +388,24 @@ internal fun PlayerFavoriteButton(isFavoriteProvider: () -> Boolean, onToggle: (
         onCheckedChange = { onToggle() },
         shapes = IconButtonDefaults.toggleableShapes(),
         colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
-            containerColor = colors.container,
-            contentColor = colors.content,
-            checkedContainerColor = colors.tertiary.container,
-            checkedContentColor = colors.tertiary.content
+            containerColor = if (walkmanStyle) Color.Transparent else colors.container,
+            contentColor = if (walkmanStyle) Color(0xFF332629) else colors.content,
+            checkedContainerColor = if (walkmanStyle) Color.Transparent else colors.tertiary.container,
+            checkedContentColor = if (walkmanStyle) Color(0xFF332629) else colors.tertiary.content
         ),
         modifier = Modifier
             .padding(start = 12.dp)
-            .size(56.dp)
+            .size(if (walkmanStyle) 36.dp else 56.dp)
+            .then(
+                if (walkmanStyle) {
+                    Modifier.walkmanMetalButton(
+                        shape = CircleShape,
+                        cornerRadius = 18.dp,
+                        accent = scheme.primary,
+                        active = isFavorite
+                    )
+                } else Modifier
+            )
     ) {
         Icon(
             painter = if (isFavorite) {
@@ -399,7 +414,7 @@ internal fun PlayerFavoriteButton(isFavoriteProvider: () -> Boolean, onToggle: (
                 PlayerToolbarButton.FAVORITE.icon()
             },
             contentDescription = stringResource(PlayerToolbarButton.FAVORITE.labelRes),
-            modifier = Modifier.size(28.dp)
+            modifier = Modifier.size(if (walkmanStyle) 20.dp else 28.dp)
         )
     }
 }

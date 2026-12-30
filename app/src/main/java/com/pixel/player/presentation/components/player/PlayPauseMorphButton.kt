@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
@@ -103,46 +105,28 @@ internal fun PlayPauseMorphButton(
                 .matchParentSize()
                 .graphicsLayer {
                     val fraction = progress.value
-                    shape = shapes.shapeAt(fraction)
+                    shape = if (walkmanStyle) RoundedCornerShape(12.dp) else shapes.shapeAt(fraction)
                     clip = true
                     // Weighted by the morph so a pill never turns; the cookie's 9-fold symmetry
                     // hides the wrap from one lobe to the next.
                     rotationZ = spinAngle.floatValue * fraction.coerceIn(0f, 1f)
                 }
                 .drawBehind {
-                    if (walkmanStyle) {
-                        val corner = 12.dp.toPx()
-                        drawRoundRect(
-                            brush = Brush.verticalGradient(
-                                listOf(Color(0xFFF4F5F5), Color(0xFFBBC0C3), Color(0xFF737A7E), Color(0xFFDDE0E1))
-                            ),
-                            cornerRadius = CornerRadius(corner)
-                        )
-                        drawRoundRect(
-                            color = Color(0xFF252A2D).copy(alpha = 0.82f),
-                            topLeft = Offset(1.dp.toPx(), 1.dp.toPx()),
-                            size = Size(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()),
-                            cornerRadius = CornerRadius(corner),
-                            style = Stroke(width = 1.4.dp.toPx())
-                        )
-                        drawRoundRect(
-                            color = Color.White.copy(alpha = 0.72f),
-                            topLeft = Offset(2.dp.toPx(), 2.dp.toPx()),
-                            size = Size(size.width - 4.dp.toPx(), size.height - 4.dp.toPx()),
-                            cornerRadius = CornerRadius(corner - 1.dp.toPx()),
-                            style = Stroke(width = 0.9.dp.toPx())
-                        )
-                    } else {
-                        drawRect(animatedContainerColor.value)
-                    }
+                    if (walkmanStyle) drawWalkmanTransportKey()
+                    else drawRect(animatedContainerColor.value)
                 }
                 .indication(interaction, ripple())
         )
-        MorphingPlayPauseIcon(
-            isPlaying = isPlaying,
-            tint = contentColor,
-            size = iconSize
-        )
+        Box(
+            modifier = Modifier.matchParentSize().offset(y = if (walkmanStyle) 9.dp else 0.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            MorphingPlayPauseIcon(
+                isPlaying = isPlaying,
+                tint = contentColor,
+                size = iconSize
+            )
+        }
     }
 }
 
