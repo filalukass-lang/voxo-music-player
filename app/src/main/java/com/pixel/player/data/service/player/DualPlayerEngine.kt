@@ -945,6 +945,60 @@ class DualPlayerEngine @Inject constructor(
         )
     }
 
+    /**
+     * Describes the route Android reports for media playback without exposing a user-assigned
+     * Bluetooth/device name in diagnostic exports. On older Android versions, the preferred
+     * route is only a request, so it is labelled as such instead of claiming it is confirmed.
+     */
+    fun currentAudioOutputRouteDescription(): String {
+        val bitPerfectUsb = BitPerfectUsbAudioOutputProvider.activeStatus.value
+        if (bitPerfectUsb != null) {
+            return "USB audio device (bit-perfect; ${bitPerfectUsb.sampleRateHz} Hz, " +
+                "${bitPerfectUsb.channelCount} channels, PCM encoding ${bitPerfectUsb.encoding})"
+        }
+
+        val confirmedDevice = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching {
+                audioManager.getDevicesForAttributes(playerAudioAttributes().platformAudioAttributes)
+                    .firstOrNull()
+            }.getOrNull()
+        } else {
+            null
+        }
+        if (confirmedDevice != null) {
+            return "${audioDeviceTypeDescription(confirmedDevice.type)} (Android-reported media route)"
+        }
+
+        val preferred = preferredAudioDevice
+        return if (preferred != null) {
+            "${audioDeviceTypeDescription(preferred.type)} (preferred route; Android confirmation unavailable)"
+        } else {
+            "Android system default (actual route not exposed by this Android version)"
+        }
+    }
+
+    private fun audioDeviceTypeDescription(type: Int): String = when (type) {
+        android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Built-in speaker"
+        android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE -> "Earpiece"
+        android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "Wired headphones"
+        android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET -> "Wired headset"
+        android.media.AudioDeviceInfo.TYPE_USB_DEVICE,
+        android.media.AudioDeviceInfo.TYPE_USB_HEADSET,
+        android.media.AudioDeviceInfo.TYPE_USB_ACCESSORY -> "USB audio device"
+        android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP -> "Bluetooth A2DP"
+        android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> "Bluetooth SCO"
+        android.media.AudioDeviceInfo.TYPE_BLE_HEADSET -> "Bluetooth LE headset"
+        android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER -> "Bluetooth LE speaker"
+        else -> if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            type == android.media.AudioDeviceInfo.TYPE_BLE_BROADCAST
+        ) {
+            "Bluetooth LE broadcast"
+        } else {
+            "Audio output device (type $type)"
+        }
+    }
+
     private var sharedAudioSessionId: Int = C.AUDIO_SESSION_ID_UNSET
 
     private val audioManager: AudioManager by lazy {
@@ -1889,6 +1943,62 @@ class DualPlayerEngine @Inject constructor(
                         channelCount = format.channelCount,
                         sampleRate = format.sampleRate,
                         pcmEncoding = format.pcmEncoding
+                    )
+                }
+
+                override fun onAudioTrackInitialized(
+                    eventTime: AnalyticsListener.EventTime,
+                    audioTrackConfig: AudioSink.AudioTrackConfig
+                ) {
+                    PerformanceMetrics.recordAudioTrackInitialized(
+                        sampleRateHz = audioTrackConfig.sampleRate,
+                        encoding = audioTrackConfig.encoding,
+                        channelConfig = audioTrackConfig.channelConfig,
+                        bufferSizeBytes = audioTrackConfig.bufferSize,
+                        offload = audioTrackConfig.offload,
+                        tunneling = audioTrackConfig.tunneling,
+                        elapsedRealtimeMs = SystemClock.elapsedRealtime()
+                    )
+                }
+
+                override fun onAudioTrackReleased(
+                    eventTime: AnalyticsListener.EventTime,
+                    audioTrackConfig: AudioSink.AudioTrackConfig
+                ) {
+                    PerformanceMetrics.recordAudioTrackReleased(SystemClock.elapsedRealtime())
+                }
+
+                override fun onAudioUnderrun(
+                    eventTime: AnalyticsListener.EventTime,
+                    bufferSize: Int,
+                    bufferSizeMs: Long,
+                    elapsedSinceLastFeedMs: Long
+                ) {
+                    PerformanceMetrics.recordAudioUnderrun(
+                        bufferSizeBytes = bufferSize,
+                        bufferSizeMs = bufferSizeMs,
+                        elapsedSinceLastFeedMs = elapsedSinceLastFeedMs,
+                        elapsedRealtimeMs = SystemClock.elapsedRealtime()
+                    )
+                }
+
+                override fun onAudioSinkError(
+                    eventTime: AnalyticsListener.EventTime,
+                    audioSinkError: Exception
+                ) {
+                    PerformanceMetrics.recordAudioSinkError(
+                        audioSinkError,
+                        SystemClock.elapsedRealtime()
+                    )
+                }
+
+                override fun onAudioCodecError(
+                    eventTime: AnalyticsListener.EventTime,
+                    audioCodecError: Exception
+                ) {
+                    PerformanceMetrics.recordAudioCodecError(
+                        audioCodecError,
+                        SystemClock.elapsedRealtime()
                     )
                 }
             })
