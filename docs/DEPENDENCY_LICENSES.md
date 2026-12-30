@@ -17,7 +17,7 @@ These are the dependencies most likely to trigger manual review because they shi
 
 | Coordinate | Why reviewed | License/source evidence |
 | --- | --- | --- |
-| `org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1` | Ships `libffmpegJNI.so`; GPL component in APK | POM declares GPL-3.0; source `https://github.com/jellyfin/jellyfin-androidx-media` |
+| `io.put:media3-ffmpeg-decoder:1.11.2+1` | Ships `libffmpegJNI.so`; Media3-matched FFmpeg extension | Apache-2.0 Java/JNI wrapper plus LGPL-2.1-or-later FFmpeg; source `https://github.com/putdotio/media3-ffmpeg-decoder`; matching FFmpeg source archive: `https://repo1.maven.org/maven2/io/put/media3-ffmpeg-decoder/1.11.2+1/media3-ffmpeg-decoder-1.11.2+1-ffmpeg-source.tar.xz` |
 | `io.github.kyant0:taglib:1.0.6` | Ships `libtaglib.so` | POM declares Apache-2.0; source `https://github.com/Kyant0/taglib` |
 | `androidx.graphics:graphics-shapes:1.1.0` | Ships `libandroidx.graphics.path.so` through `graphics-shapes-android` | POM declares Apache-2.0; source `https://android.googlesource.com/platform/frameworks/support` |
 | `com.github.racra:smooth-corner-rect-android-compose:v1.0.0` | Direct JitPack dependency | POM/upstream declare MIT; source `https://github.com/racra/smooth-corner-rect-android-compose` |
@@ -30,7 +30,7 @@ These are the dependencies most likely to trigger manual review because they shi
 | AndroidX app/platform | `androidx.core`, `androidx.appcompat`, `androidx.activity`, `androidx.profileinstaller`, `androidx.media`, `androidx.security`, `androidx.work` | Apache-2.0, AndroidX/AOSP source |
 | AndroidX Compose/UI | Compose BOM, UI, UI graphics/tooling, Foundation, Animation, Material icons, Material3, ConstraintLayout Compose, Glance | Apache-2.0, AndroidX source |
 | AndroidX architecture/data | Lifecycle, Navigation, Paging, Room, Hilt integration, Benchmark/profile modules | Apache-2.0, AndroidX source |
-| Media playback | AndroidX Media3 ExoPlayer/session/UI/MIDI/Transformer, Jellyfin FFmpeg decoder | Apache-2.0 for AndroidX; Jellyfin FFmpeg decoder GPL-3.0 |
+| Media playback | AndroidX Media3 ExoPlayer/session/UI/MIDI/Transformer, io.put FFmpeg decoder | Apache-2.0 for AndroidX and the FFmpeg Java/JNI wrapper; LGPL-2.1-or-later for bundled FFmpeg |
 | Dependency injection | Dagger/Hilt and compilers | Apache-2.0 |
 | Kotlin/KSP/serialization | Kotlin stdlib/test, coroutines, serialization, immutable collections, KSP | Apache-2.0 |
 | Networking | Retrofit, Gson converter, OkHttp (with Okio), logging interceptor, Gson | Apache-2.0 |
