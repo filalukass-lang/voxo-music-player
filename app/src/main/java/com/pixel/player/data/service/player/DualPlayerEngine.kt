@@ -957,16 +957,18 @@ class DualPlayerEngine @Inject constructor(
                 "${bitPerfectUsb.channelCount} channels, PCM encoding ${bitPerfectUsb.encoding})"
         }
 
-        val confirmedDevice = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val anticipatedDevices = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             runCatching {
-                audioManager.getDevicesForAttributes(playerAudioAttributes().platformAudioAttributes)
-                    .firstOrNull()
-            }.getOrNull()
+                audioManager.getAudioDevicesForAttributes(playerAudioAttributes().platformAudioAttributes)
+            }.getOrNull().orEmpty()
         } else {
-            null
+            emptyList()
         }
-        if (confirmedDevice != null) {
-            return "${audioDeviceTypeDescription(confirmedDevice.type)} (Android-reported media route)"
+        if (anticipatedDevices.isNotEmpty()) {
+            return anticipatedDevices
+                .map { audioDeviceTypeDescription(it.type) }
+                .distinct()
+                .joinToString(" + ") + " (Android-anticipated media route)"
         }
 
         val preferred = preferredAudioDevice
