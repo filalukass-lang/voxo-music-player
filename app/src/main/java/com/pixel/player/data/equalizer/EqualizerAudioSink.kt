@@ -24,9 +24,9 @@ import kotlin.math.roundToLong
  *
  * Sits in front of the sink rather than in its AudioProcessor chain because DefaultAudioSink skips
  * that chain for hi-res input when float output is on, and converts to 16 bit before it otherwise.
- * Here every PCM encoding is processed at its own precision, in every output mode. While the
- * effects are neutral the decoder's buffer is forwarded as is, so output stays bit-exact.
- * Encoded input (offload, passthrough) is never touched.
+ * Here every PCM encoding is processed at its own precision. If no effect, downmix or required
+ * Hi-Res sample-rate cap is active, the decoder buffer is forwarded unchanged. Encoded input
+ * (offload, passthrough) is never touched.
  *
  * @param downmixSurround mixes 5.1 and 7.1 down to stereo before the effects, so the stereo-only
  * ones work on them too. [sink] then never sees surround.
