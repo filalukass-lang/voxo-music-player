@@ -1793,9 +1793,10 @@ class DualPlayerEngine @Inject constructor(
                                 equalizerManager.isBeingEdited
                             )
                         )
-                        .setAudioProcessorChain(
-                            DefaultAudioSink.DefaultAudioProcessorChain(HiResSampleRateCapAudioProcessor())
-                        )
+                        // High-resolution sample-rate capping runs in EqualizerAudioSink
+                        // before any integer/float conversion, so this chain keeps only Media3's
+                        // standard speed and silence processors.
+                        .setAudioProcessorChain(DefaultAudioSink.DefaultAudioProcessorChain())
                         .build()
                     if (outputMode == AudioOutputMode.PCM_FLOAT) {
                         // Float output skips the time-stretching processors, so speed and pitch
@@ -1816,7 +1817,9 @@ class DualPlayerEngine @Inject constructor(
                     effects.settings,
                     downmixSurround = !outputMode.keepsSurround,
                     downmixLevel = { surroundDownmix.level.value },
-                    resampleHiResBeforeFloatOutput = outputMode == AudioOutputMode.PCM_FLOAT,
+                    resampleHiResBeforeSink =
+                        outputMode != AudioOutputMode.DIRECT &&
+                            outputMode != AudioOutputMode.BIT_PERFECT_USB,
                     visualizerTap = visualizerTap.newPlayerTap()
                 )
             }
