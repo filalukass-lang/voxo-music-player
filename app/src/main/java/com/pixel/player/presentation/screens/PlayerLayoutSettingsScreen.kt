@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
@@ -95,22 +98,31 @@ fun PlayerLayoutSettingsScreen(onBackClick: () -> Unit) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
                         .selectableGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)
+                    horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     LayoutPreview(
                         label = stringResource(R.string.player_layout_default),
                         isSelected = preferences.layout == PlayerLayout.DEFAULT,
                         onClick = { viewModel.setLayout(PlayerLayout.DEFAULT) },
                         coverSquareness = null,
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier.width(136.dp)
                     )
                     LayoutPreview(
                         label = stringResource(R.string.player_layout_expressive),
                         isSelected = preferences.layout == PlayerLayout.EXPRESSIVE,
                         onClick = { viewModel.setLayout(PlayerLayout.EXPRESSIVE) },
                         coverSquareness = coverSquareness,
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier.width(136.dp)
+                    )
+                    LayoutPreview(
+                        label = stringResource(R.string.player_layout_walkman),
+                        isSelected = preferences.layout == PlayerLayout.WALKMAN,
+                        onClick = { viewModel.setLayout(PlayerLayout.WALKMAN) },
+                        coverSquareness = null,
+                        walkmanStyle = true,
+                        modifier = Modifier.width(136.dp)
                     )
                 }
             }
@@ -129,7 +141,8 @@ fun PlayerLayoutSettingsScreen(onBackClick: () -> Unit) {
                         subtitle = stringResource(R.string.player_layout_square_cover_subtitle),
                         checked = preferences.squareCover,
                         onCheckedChange = viewModel::setSquareCover,
-                        enabled = preferences.layout == PlayerLayout.EXPRESSIVE,
+                        enabled = preferences.layout == PlayerLayout.EXPRESSIVE ||
+                            preferences.layout == PlayerLayout.WALKMAN,
                         leadingIcon = {
                             Icon(Icons.Rounded.CropSquare, null, tint = MaterialTheme.colorScheme.secondary)
                         }
@@ -147,7 +160,8 @@ private fun LayoutPreview(
     isSelected: Boolean,
     onClick: () -> Unit,
     coverSquareness: State<Float>?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    walkmanStyle: Boolean = false
 ) {
     val colors = MaterialTheme.colorScheme
     Column(
@@ -164,7 +178,7 @@ private fun LayoutPreview(
                 .aspectRatio(9f / 18f)
                 .clip(RoundedCornerShape(PreviewCorner))
                 .background(colors.primaryContainer)
-                .playerPicture(colors, coverSquareness)
+                .playerPicture(colors, coverSquareness, walkmanStyle)
                 .border(
                     width = if (isSelected) 3.dp else 1.dp,
                     color = if (isSelected) colors.primary else colors.outlineVariant,
@@ -203,14 +217,18 @@ private fun LayoutPreview(
                 style = MaterialTheme.typography.titleSmall,
                 color = if (isSelected) colors.primary else colors.onSurface,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f, fill = false)
+                modifier = Modifier.width(136.dp)
             )
         }
     }
 }
 
 /** Draws a small player in [colors]. All its measures are fractions of its width. */
-private fun Modifier.playerPicture(colors: ColorScheme, coverSquareness: State<Float>?): Modifier =
+private fun Modifier.playerPicture(
+    colors: ColorScheme,
+    coverSquareness: State<Float>?,
+    walkmanStyle: Boolean
+): Modifier =
     drawWithCache {
         val w = size.width
         val coverBrush = Brush.linearGradient(
@@ -229,8 +247,11 @@ private fun Modifier.playerPicture(colors: ColorScheme, coverSquareness: State<F
         val meltSize = Size(w, wideCover.bottom - meltTop)
 
         onDrawBehind {
-            // Titles start on the side the language is read from.
-            scale(scaleX = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f, scaleY = 1f) {
+            if (walkmanStyle) {
+                drawWalkmanPreview()
+            } else {
+                // Titles start on the side the language is read from.
+                scale(scaleX = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f, scaleY = 1f) {
                 if (coverSquareness == null) {
                     drawCover(insetCover, corner = w * 0.08f, coverBrush, colors)
                 } else {
@@ -244,10 +265,42 @@ private fun Modifier.playerPicture(colors: ColorScheme, coverSquareness: State<F
                     }
                 }
                 drawTopBar(colors)
-                if (coverSquareness == null) drawDefaultControls(colors) else drawExpressiveControls(colors)
+                    if (coverSquareness == null) drawDefaultControls(colors) else drawExpressiveControls(colors)
+                }
             }
         }
     }
+
+private fun DrawScope.drawWalkmanPreview() {
+    val w = size.width
+    val h = size.height
+    val body = Brush.verticalGradient(
+        listOf(Color(0xFF9A4149), Color(0xFF68242D), Color(0xFF8C3942))
+    )
+    val steel = Brush.verticalGradient(
+        listOf(Color(0xFFF0F1F1), Color(0xFF969DA1), Color(0xFFD8DBDD), Color(0xFF676E72))
+    )
+    drawRoundRect(body, cornerRadius = CornerRadius(w * 0.045f))
+    drawRoundRect(steel, topLeft = Offset(w * 0.035f, h * 0.02f),
+        size = Size(w * 0.93f, h * 0.94f), cornerRadius = CornerRadius(w * 0.035f))
+    drawRoundRect(Color(0xFF24282B), topLeft = Offset(w * 0.065f, h * 0.15f),
+        size = Size(w * 0.87f, h * 0.44f), cornerRadius = CornerRadius(w * 0.025f))
+    drawRoundRect(body, topLeft = Offset(w * 0.085f, h * 0.17f),
+        size = Size(w * 0.83f, h * 0.40f), cornerRadius = CornerRadius(w * 0.018f))
+    drawRoundRect(steel, topLeft = Offset(w * 0.05f, h * 0.62f),
+        size = Size(w * 0.90f, h * 0.08f), cornerRadius = CornerRadius(w * 0.025f))
+    drawRoundRect(Color(0xFF6D2832), topLeft = Offset(w * 0.065f, h * 0.72f),
+        size = Size(w * 0.87f, h * 0.23f), cornerRadius = CornerRadius(w * 0.03f))
+    repeat(3) { index ->
+        val left = when (index) { 0 -> 0.10f; 1 -> 0.36f; else -> 0.72f }
+        val width = if (index == 1) 0.28f else 0.17f
+        drawRoundRect(steel, topLeft = Offset(w * left, h * 0.76f),
+            size = Size(w * width, h * 0.13f), cornerRadius = CornerRadius(w * 0.018f))
+    }
+    drawRoundRect(Color.White.copy(alpha = 0.35f), topLeft = Offset(w * 0.035f, h * 0.02f),
+        size = Size(w * 0.93f, h * 0.94f), cornerRadius = CornerRadius(w * 0.035f),
+        style = androidx.compose.ui.graphics.drawscope.Stroke(width = w * 0.006f))
+}
 
 private fun DrawScope.drawCover(cover: Rect, corner: Float, brush: Brush, colors: ColorScheme) {
     drawRoundRect(brush, topLeft = cover.topLeft, size = cover.size, cornerRadius = CornerRadius(corner))
