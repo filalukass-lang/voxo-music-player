@@ -63,7 +63,10 @@ class EqualizerAudioSink(
         const val MAX_FINITE_SAMPLE = Float.MAX_VALUE.toDouble()
     }
 
-    override fun configure(inputFormat: Format, specifiedBufferSize: Int, outputChannels: IntArray?) {
+    @Suppress("DEPRECATION")
+    override fun configure(audioSinkConfig: AudioSink.AudioSinkConfig) {
+        val inputFormat = audioSinkConfig.format
+        val outputChannels = audioSinkConfig.outputChannelMapping?.toArray()
         val isPcm = inputFormat.sampleMimeType == MimeTypes.AUDIO_RAW &&
             bytesPerSample(inputFormat.pcmEncoding) > 0 &&
             inputFormat.channelCount > 0
@@ -90,9 +93,15 @@ class EqualizerAudioSink(
         visualizerTap?.configure(inputFormat.sampleRate, if (layout != null) 2 else channelCount, outputEncoding)
         if (layout != null) {
             val stereo = inputFormat.buildUpon().setChannelCount(2).setPcmEncoding(outputEncoding).build()
-            super.configure(stereo, specifiedBufferSize, null)
+            val downstreamConfig = AudioSink.AudioSinkConfig.Builder(stereo)
+                .setPreferredBufferSizeOverride(audioSinkConfig.preferredBufferSizeOverride)
+                .setTimeline(audioSinkConfig.timeline)
+                .setMediaPeriodId(audioSinkConfig.mediaPeriodId)
+                .build()
+            super.configure(downstreamConfig)
         } else {
-            super.configure(inputFormat, specifiedBufferSize, outputChannels)
+            // Keep the original Media3 configuration intact when this sink does not downmix.
+            super.configure(audioSinkConfig)
         }
     }
 
