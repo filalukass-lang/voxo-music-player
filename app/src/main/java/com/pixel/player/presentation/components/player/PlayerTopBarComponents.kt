@@ -132,6 +132,7 @@ internal fun OutputDeviceChip(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     maxNameWidth: Dp = 112.dp,
+    walkmanStyle: Boolean = false,
     viewModel: AudioOutputViewModel = hiltViewModel()
 ) {
     DisposableEffect(viewModel, watching) {
@@ -146,9 +147,9 @@ internal fun OutputDeviceChip(
 
     Surface(
         onClick = onClick,
-        shape = CircleShape,
-        color = containerColor,
-        contentColor = contentColor,
+        shape = if (walkmanStyle) RoundedCornerShape(14.dp) else CircleShape,
+        color = if (walkmanStyle) Color.Transparent else containerColor,
+        contentColor = if (walkmanStyle) WalkmanInk else contentColor,
         modifier = modifier.semantics { contentDescription = description }
     ) {
         Row(
