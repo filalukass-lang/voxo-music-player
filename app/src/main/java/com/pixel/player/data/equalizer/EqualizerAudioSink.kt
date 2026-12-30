@@ -92,7 +92,14 @@ class EqualizerAudioSink(
         }
         visualizerTap?.configure(inputFormat.sampleRate, if (layout != null) 2 else channelCount, outputEncoding)
         if (layout != null) {
-            val stereo = inputFormat.buildUpon().setChannelCount(2).setPcmEncoding(outputEncoding).build()
+            // The input may carry an explicit 5.1/7.1 channel mask (Media3 1.11+).
+            // Downmixing changes the layout to stereo, so clear the source mask and let Media3
+            // infer the standard stereo output mask from channelCount=2.
+            val stereo = inputFormat.buildUpon()
+                .setChannelCount(2)
+                .setChannelMask(Format.NO_VALUE)
+                .setPcmEncoding(outputEncoding)
+                .build()
             val downstreamConfig = AudioSink.AudioSinkConfig.Builder(stereo)
                 .setPreferredBufferSizeOverride(audioSinkConfig.preferredBufferSizeOverride)
                 .setTimeline(audioSinkConfig.timeline)
