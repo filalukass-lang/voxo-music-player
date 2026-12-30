@@ -1,12 +1,8 @@
 package com.pixel.player.data.chapters
 
-import androidx.media3.common.util.ParsableByteArray
 import androidx.media3.extractor.VorbisUtil
 import androidx.media3.extractor.metadata.id3.Id3Decoder
 import com.google.common.truth.Truth.assertThat
-import java.io.ByteArrayOutputStream
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
 import org.junit.jupiter.api.Test
 
 /** Reads tags as Media3 hands them over, decoded from the bytes in the file. */
@@ -101,22 +97,8 @@ class MetadataChaptersTest {
     }
 
     private fun comments(vararg comments: String) = checkNotNull(
-        VorbisUtil.parseVorbisComments(
-            VorbisUtil.readVorbisCommentHeader(ParsableByteArray(commentHeader(comments)), false, false)
-                .comments.asList()
-        )
+        VorbisUtil.parseVorbisComments(comments.toList())
     )
-
-    private fun commentHeader(comments: Array<out String>): ByteArray {
-        val out = ByteArrayOutputStream()
-        fun int(value: Int) =
-            out.write(ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(value).array())
-        fun text(value: String) = value.toByteArray().let { int(it.size); out.write(it) }
-        text("test")
-        int(comments.size)
-        comments.forEach(::text)
-        return out.toByteArray()
-    }
 
     private fun id3(vararg frames: ByteArray) = frames.fold(ByteArray(0)) { all, part -> all + part }.let { body ->
         val tag = "ID3".toByteArray() + byteArrayOf(4, 0, 0) + syncSafe(body.size) + body
