@@ -44,6 +44,7 @@ object PerformanceMetrics {
         const val AUDIO_TRACK_INITIALIZATIONS = "audio_track_initializations"
         const val AUDIO_UNDERRUNS = "audio_underruns"
         const val AUDIO_SINK_ERRORS = "audio_sink_errors"
+        const val AUDIO_CODEC_ERRORS = "audio_codec_errors"
     }
 
     object Maxes {
@@ -278,6 +279,18 @@ object PerformanceMetrics {
         AdvancedPerformanceDiagnostics.recordEventIfEnabled(
             type = AdvancedPerformanceDiagnostics.EventTypes.PLAYBACK,
             name = "audio_sink_error",
+            elapsedRealtimeMs = elapsedRealtimeMs
+        ) {
+            mapOf("exceptionType" to error.javaClass.simpleName)
+        }
+    }
+
+    fun recordAudioCodecError(error: Exception, elapsedRealtimeMs: Long) {
+        increment(Counters.AUDIO_CODEC_ERRORS)
+        // Keep only the exception class. Codec messages may include implementation-specific data.
+        AdvancedPerformanceDiagnostics.recordEventIfEnabled(
+            type = AdvancedPerformanceDiagnostics.EventTypes.PLAYBACK,
+            name = "audio_codec_error",
             elapsedRealtimeMs = elapsedRealtimeMs
         ) {
             mapOf("exceptionType" to error.javaClass.simpleName)
