@@ -47,7 +47,8 @@ class DebugPerformanceReportCollector @Inject constructor(
         val format: DualPlayerEngine.AudioFormatSnapshot?,
         val decoderName: String?,
         val decoderHardware: Boolean?,
-        val audioOffloadEnabled: Boolean
+        val audioOffloadEnabled: Boolean,
+        val outputRoute: String?
     )
 
     suspend fun generate(): DebugPerformanceReport {
@@ -60,7 +61,8 @@ class DebugPerformanceReportCollector @Inject constructor(
                 format = engine.currentAudioFormatSnapshot(),
                 decoderName = decoder?.name,
                 decoderHardware = decoder?.isHardware,
-                audioOffloadEnabled = engine.isAudioOffloadEnabled
+                audioOffloadEnabled = engine.isAudioOffloadEnabled,
+                outputRoute = engine.currentAudioOutputRouteDescription()
             )
         }
 
@@ -94,6 +96,7 @@ class DebugPerformanceReportCollector @Inject constructor(
                     decoderName = engineState.decoderName,
                     decoderHardware = engineState.decoderHardware,
                     audioOffloadEnabled = engineState.audioOffloadEnabled,
+                    outputRoute = engineState.outputRoute,
                     metrics = metrics,
                     audioOutputMode = audioOutputMode,
                     crossfadeEnabled = crossfadeEnabled,
@@ -198,6 +201,7 @@ class DebugPerformanceReportCollector @Inject constructor(
         decoderName: String?,
         decoderHardware: Boolean?,
         audioOffloadEnabled: Boolean,
+        outputRoute: String?,
         metrics: PerformanceMetrics.Snapshot,
         audioOutputMode: String,
         crossfadeEnabled: Boolean,
@@ -220,7 +224,18 @@ class DebugPerformanceReportCollector @Inject constructor(
         crossfadeDurationMs = crossfadeDuration,
         equalizerEnabled = equalizerEnabled,
         replayGainEnabled = replayGainEnabled,
-        replayGainAlbumMode = replayGainAlbumMode
+        replayGainAlbumMode = replayGainAlbumMode,
+        outputRoute = outputRoute,
+        outputSampleRateHz = metrics.lastAudioTrack?.sampleRateHz,
+        outputEncoding = metrics.lastAudioTrack?.encoding,
+        outputChannelConfig = metrics.lastAudioTrack?.channelConfig,
+        outputBufferSizeBytes = metrics.lastAudioTrack?.bufferSizeBytes,
+        outputOffload = metrics.lastAudioTrack?.offload,
+        outputTunneling = metrics.lastAudioTrack?.tunneling,
+        audioTrackInitializationCount =
+            metrics.counters[PerformanceMetrics.Counters.AUDIO_TRACK_INITIALIZATIONS] ?: 0L,
+        audioUnderrunCount = metrics.counters[PerformanceMetrics.Counters.AUDIO_UNDERRUNS] ?: 0L,
+        audioSinkErrorCount = metrics.counters[PerformanceMetrics.Counters.AUDIO_SINK_ERRORS] ?: 0L
     )
 
     private fun collectControllers(metrics: PerformanceMetrics.Snapshot): ControllerSection =
