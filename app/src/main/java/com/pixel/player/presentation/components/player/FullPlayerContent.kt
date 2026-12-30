@@ -799,7 +799,8 @@ fun FullPlayerContent(
             },
             onAddToPlaylistClick = { showAddToPlaylistSheet = true },
             isLiveStation = RadioStationMedia.isStation(song.id),
-            isExpressive = isExpressive || isWalkman
+            isExpressive = isExpressive || isWalkman,
+            walkmanStyle = isWalkman
         )
     }
 
@@ -1489,10 +1490,15 @@ private fun FullPlayerControlsSection(
     onAddToPlaylistClick: () -> Unit,
     isLiveStation: Boolean,
     /** Larger transport buttons, and no favorite button in the toolbar: it is beside the title. */
-    isExpressive: Boolean
+    isExpressive: Boolean,
+    walkmanStyle: Boolean = false
 ) {
-    val transportHeight = if (isExpressive) ExpressiveTransportHeight else 80.dp
-    val sectionHeight = transportHeight + 102.dp
+    val transportHeight = when {
+        walkmanStyle -> 102.dp
+        isExpressive -> ExpressiveTransportHeight
+        else -> 80.dp
+    }
+    val sectionHeight = transportHeight + if (walkmanStyle) 66.dp else 102.dp
     val pressAnimationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val shouldDelay = loadingTweaks.delayAll || loadingTweaks.delayControls
 
@@ -1527,23 +1533,24 @@ private fun FullPlayerControlsSection(
                 onPlayPause = onPlayPause,
                 onNext = onNext,
                 height = transportHeight,
-                playPauseWeight = if (isExpressive) EXPRESSIVE_PLAY_PAUSE_WEIGHT else 1.25f,
+                playPauseWeight = if (walkmanStyle) 2.05f else if (isExpressive) EXPRESSIVE_PLAY_PAUSE_WEIGHT else 1.25f,
                 playPauseIconSize = if (isExpressive) 44.dp else 36.dp,
                 pressAnimationSpec = pressAnimationSpec,
                 releaseDelay = 220L,
                 playPauseShapeStyle = playPauseShapeStyle,
                 spinAllowed = spinAllowed,
                 colorOtherButtons = transportSkipColors.container,
-                colorPlayPause = transportPlayPauseColors.container,
-                tintPlayPauseIcon = transportPlayPauseColors.content,
-                tintOtherIcons = transportSkipColors.content,
-                colorPreviousButton = transportSkipColors.container,
-                colorNextButton = transportSkipColors.container,
-                tintPreviousIcon = transportSkipColors.content,
-                tintNextIcon = transportSkipColors.content
+                colorPlayPause = if (walkmanStyle) Color.Transparent else transportPlayPauseColors.container,
+                tintPlayPauseIcon = if (walkmanStyle) WalkmanInk else transportPlayPauseColors.content,
+                tintOtherIcons = if (walkmanStyle) Color.Transparent else transportSkipColors.content,
+                colorPreviousButton = if (walkmanStyle) Color.Transparent else transportSkipColors.container,
+                colorNextButton = if (walkmanStyle) Color.Transparent else transportSkipColors.container,
+                tintPreviousIcon = if (walkmanStyle) Color.Transparent else transportSkipColors.content,
+                tintNextIcon = if (walkmanStyle) Color.Transparent else transportSkipColors.content,
+                walkmanStyle = walkmanStyle
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(if (walkmanStyle) 8.dp else 14.dp))
 
             val scheme = LocalMaterialTheme.current
             val colors = remember(scheme) { PlayerToolbarColors(scheme) }
@@ -1663,7 +1670,8 @@ private fun FullPlayerControlsSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 4.dp)
-                    .padding(bottom = 6.dp)
+                    .padding(bottom = 6.dp),
+                walkmanStyle = walkmanStyle
             )
         }
     }
