@@ -101,6 +101,16 @@ data class DebugPerformanceReport(
         kv("Audio offload enabled", playback.audioOffloadEnabled.toString())
         kv("Offload fallbacks this session", playback.offloadFallbackCount.toString())
         kv("Audio output mode", playback.audioOutputMode)
+        kv("Output route", playback.outputRoute ?: NOT_OBSERVED)
+        kv("Actual AudioTrack sample rate", playback.outputSampleRateHz?.let { "${it} Hz" } ?: NOT_OBSERVED)
+        kv("Actual AudioTrack encoding", playback.outputEncoding?.let(::pcmEncodingLabel) ?: NOT_OBSERVED)
+        kv("AudioTrack channel config", playback.outputChannelConfig?.let { "0x${it.toString(16)}" } ?: NOT_OBSERVED)
+        kv("AudioTrack buffer", playback.outputBufferSizeBytes?.let(::bytes) ?: NOT_OBSERVED)
+        kv("AudioTrack offload", playback.outputOffload?.toString() ?: NOT_OBSERVED)
+        kv("AudioTrack tunneling", playback.outputTunneling?.toString() ?: NOT_OBSERVED)
+        kv("AudioTrack initializations", playback.audioTrackInitializationCount.toString())
+        kv("Audio underruns", playback.audioUnderrunCount.toString())
+        kv("Audio sink errors", playback.audioSinkErrorCount.toString())
         kv("Crossfade", if (playback.crossfadeEnabled) "on (${playback.crossfadeDurationMs} ms)" else "off")
         kv("Equalizer", playback.equalizerEnabled.toString())
         kv("ReplayGain", if (playback.replayGainEnabled) "on (${if (playback.replayGainAlbumMode) "album" else "track"})" else "off")
@@ -160,7 +170,7 @@ data class DebugPerformanceReport(
     }
 
     companion object {
-        const val SCHEMA_VERSION = 4
+        const val SCHEMA_VERSION = 5
         private const val UNKNOWN = "unknown"
         private const val NOT_OBSERVED = "not observed"
         private const val NOT_PLAYING = "not playing"
@@ -280,7 +290,17 @@ data class PlaybackSection(
     val crossfadeDurationMs: Int,
     val equalizerEnabled: Boolean,
     val replayGainEnabled: Boolean,
-    val replayGainAlbumMode: Boolean
+    val replayGainAlbumMode: Boolean,
+    val outputRoute: String? = null,
+    val outputSampleRateHz: Int? = null,
+    val outputEncoding: Int? = null,
+    val outputChannelConfig: Int? = null,
+    val outputBufferSizeBytes: Int? = null,
+    val outputOffload: Boolean? = null,
+    val outputTunneling: Boolean? = null,
+    val audioTrackInitializationCount: Long = 0L,
+    val audioUnderrunCount: Long = 0L,
+    val audioSinkErrorCount: Long = 0L
 )
 
 @Serializable
