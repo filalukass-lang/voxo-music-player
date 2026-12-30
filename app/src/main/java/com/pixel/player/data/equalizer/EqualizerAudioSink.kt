@@ -3,12 +3,14 @@ package com.pixel.player.data.equalizer
 import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Format
+import androidx.media3.common.audio.AudioProcessor.AudioFormat
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.ForwardingAudioSink
 import com.pixel.player.data.preferences.SurroundDownmixLevel
 import com.pixel.player.data.service.player.SurroundDownmixProcessor
+import com.pixel.player.data.service.player.HiResSampleRateCapAudioProcessor
 import com.pixel.player.data.service.player.visualizer.PcmTap
 import kotlinx.coroutines.flow.StateFlow
 import java.nio.ByteBuffer
@@ -37,10 +39,13 @@ class EqualizerAudioSink(
     private val settings: StateFlow<AudioEffectsSettings>,
     private val downmixSurround: Boolean = false,
     private val downmixLevel: () -> SurroundDownmixLevel = { SurroundDownmixLevel.CLIP_SAFE },
+    private val resampleHiResBeforeFloatOutput: Boolean = false,
     private val visualizerTap: PcmTap? = null,
 ) : ForwardingAudioSink(sink) {
 
     private val dsp = EqualizerDsp()
+    private val sampleRateCap = HiResSampleRateCapAudioProcessor()
+    private var sampleRateCapActive = false
     private var encoding = C.ENCODING_INVALID // ENCODING_INVALID: pass input through
     private var outputEncoding = C.ENCODING_INVALID
     private var channelCount = 0
@@ -91,20 +96,47 @@ class EqualizerAudioSink(
             // Surround and stereo tracks both reach the DSP as stereo, but share no history.
             if (hasNewChannels) dsp.reset()
         }
-        visualizerTap?.configure(inputFormat.sampleRate, if (layout != null) 2 else channelCount, outputEncoding)
-        if (layout != null) {
-            val stereo = inputFormat.buildUpon().setChannelCount(2).setPcmEncoding(outputEncoding).build()
-            val downstreamConfig = AudioSink.AudioSinkConfig.Builder(stereo)
+        // This sink sits before DefaultAudioSink so it can also process hi-res PCM when Media3
+        // selects float output (a mode in which Media3 intentionally bypasses its processor chain).
+        // Keep this path opt-in for PCM Float only; bit-perfect USB and the ordinary PCM chain keep
+        // their existing routes.
+        val formatAfterDownmix = if (layout != null) {
+            inputFormat.buildUpon().setChannelCount(2).setPcmEncoding(outputEncoding).build()
+        } else {
+            inputFormat
+        }
+        val sinkFormat = if (resampleHiResBeforeFloatOutput && isPcm) {
+            val cappedFormat = sampleRateCap.configure(AudioFormat(formatAfterDownmix))
+            sampleRateCapActive = sampleRateCap.isActive()
+            sampleRateCap.flush()
+            if (sampleRateCapActive) {
+                formatAfterDownmix.buildUpon().setSampleRate(cappedFormat.sampleRate).build()
+            } else {
+                formatAfterDownmix
+            }
+        } else {
+            sampleRateCap.reset()
+            sampleRateCapActive = false
+            formatAfterDownmix
+        }
+
+        visualizerTap?.configure(
+            sinkFormat.sampleRate,
+            if (layout != null) 2 else channelCount,
+            outputEncoding
+        )
+        if (layout == null && !sampleRateCapActive) {
+            // Preserve the complete Media3 configuration unchanged when no internal remapping
+            // or sample-rate conversion is needed.
+            super.configure(audioSinkConfig)
+        } else {
+            val downstreamConfig = AudioSink.AudioSinkConfig.Builder(sinkFormat)
                 .setPreferredBufferSizeOverride(specifiedBufferSize)
                 .setMediaPeriodId(audioSinkConfig.mediaPeriodId)
                 .setTimeline(audioSinkConfig.timeline)
-                .setOutputChannelMapping(null)
+                .setOutputChannelMapping(if (layout == null) audioSinkConfig.outputChannelMapping else null)
                 .build()
             super.configure(downstreamConfig)
-        } else {
-            // Preserve the complete Media3 configuration unchanged when no internal remapping
-            // is needed. The new AudioSinkConfig API replaces the deprecated three-argument call.
-            super.configure(audioSinkConfig)
         }
     }
 
@@ -112,7 +144,21 @@ class EqualizerAudioSink(
         val forwarded = if (buffer === pendingInput) {
             pendingForwarded!!
         } else {
-            prepare(buffer).also { visualizerTap?.write(it, presentationTimeUs) }
+            val prepared = prepare(buffer)
+            val converted = if (sampleRateCapActive) {
+                sampleRateCap.queueInput(prepared)
+                sampleRateCap.getOutput()
+            } else {
+                prepared
+            }
+            if (!converted.hasRemaining()) {
+                // The resampler may consume a short input block before a complete decimated frame
+                // is available. The next block completes it; there is nothing to send downstream.
+                buffer.position(buffer.limit())
+                return true
+            }
+            visualizerTap?.write(converted, presentationTimeUs)
+            converted
         }
         pendingInput = buffer
         pendingForwarded = forwarded
@@ -129,19 +175,34 @@ class EqualizerAudioSink(
         return positionUs
     }
 
+    override fun handleDiscontinuity() {
+        if (sampleRateCapActive) sampleRateCap.flush()
+        super.handleDiscontinuity()
+    }
+
+    override fun playToEndOfStream() {
+        if (sampleRateCapActive) sampleRateCap.queueEndOfStream()
+        super.playToEndOfStream()
+    }
+
     override fun flush() {
         super.flush()
+        if (sampleRateCapActive) sampleRateCap.flush()
         clearPending()
         visualizerTap?.flush()
     }
 
     override fun reset() {
         super.reset()
+        sampleRateCap.reset()
+        sampleRateCapActive = false
         clearPending()
         visualizerTap?.flush()
     }
 
     override fun release() {
+        sampleRateCap.reset()
+        sampleRateCapActive = false
         super.release()
         visualizerTap?.release()
     }
