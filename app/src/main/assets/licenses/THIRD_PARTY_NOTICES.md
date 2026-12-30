@@ -4,7 +4,7 @@ PixelPlayer is licensed under the GNU General Public License v3.0 (GPL-3.0) and 
 
 Portions of this software were originally contributed to the public PixelPlayer repository under the MIT License. Those contributions remain licensed under the MIT License, and their notice is preserved as required.
 
-The full text of every license listed here is bundled in `licenses/texts/`.
+The full text of every license listed here is bundled in `licenses/texts/`. The exact FFmpeg source archive for the bundled Media3 decoder is published beside its AAR on Maven Central.
 
 ## PixelPlayer contributors
 
@@ -44,7 +44,8 @@ The full text of every license listed here is bundled in `licenses/texts/`.
 | libebur128 (BS.1770-4 K-weighting analog prototype reference) | Jan Kokemüller · `https://github.com/jiixyj/libebur128` | MIT License |
 | TagLib (native audio metadata library) | TagLib authors · `https://taglib.org` | LGPL-2.1 |
 | JAudioTagger | Paul Taylor and JAudioTagger contributors | LGPL-2.1 |
-| Jellyfin FFmpeg decoder (`libffmpegJNI.so`) | Jellyfin · `https://github.com/jellyfin/jellyfin-androidx-media` | GPL-3.0 |
+| Media3 FFmpeg decoder Java/JNI wrapper (`io.put:media3-ffmpeg-decoder:1.11.2+1`) | put.io · `https://github.com/putdotio/media3-ffmpeg-decoder` | Apache 2.0 |
+| FFmpeg native libraries (`libffmpegJNI.so`) | FFmpeg developers · source archive: `https://repo1.maven.org/maven2/io/put/media3-ffmpeg-decoder/1.11.2+1/media3-ffmpeg-decoder-1.11.2+1-ffmpeg-source.tar.xz` | LGPL-2.1-or-later |
 | pinyin4j | Li Min and pinyin4j contributors | BSD 3-Clause |
 
 ## Bundled fonts
