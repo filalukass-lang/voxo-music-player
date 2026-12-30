@@ -105,6 +105,16 @@ class HiResSampleRateCapAudioProcessorTest {
     }
 
     @Test
+    fun queueInput_preservesWideHiResBandBelowOutputNyquist() {
+        val output = processPcm16Tone(frequencyHz = 80_000.0, amplitude = 0.8)
+        val rms = stereoRms(output.drop(64))
+
+        // 80 kHz is still inside the FIR passband for 384 -> 192 kHz conversion.
+        assertThat(rms).isGreaterThan(0.52)
+        assertThat(rms).isLessThan(0.62)
+    }
+
+    @Test
     fun queueInput_suppressesUltrasonicToneThatWouldAliasIntoOutput() {
         val output = processPcm16Tone(frequencyHz = 140_000.0, amplitude = 0.8)
         val rms = stereoRms(output.drop(64))
