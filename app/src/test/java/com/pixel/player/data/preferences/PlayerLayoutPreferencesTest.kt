@@ -15,6 +15,15 @@ class PlayerLayoutPreferencesTest {
     }
 
     @Test
+    fun `voxo aurora layout is restored from its storage key`() {
+        val preferences = PlayerLayoutPreferences.from(
+            mutablePreferencesOf(stringPreferencesKey("player_layout") to "voxo_aurora")
+        )
+
+        assertThat(preferences.layout).isEqualTo(PlayerLayout.VOXO_AURORA)
+    }
+
+    @Test
     fun `an unknown layout falls back to the default and keeps the cover option`() {
         val preferences = PlayerLayoutPreferences.from(
             mutablePreferencesOf(

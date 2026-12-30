@@ -31,6 +31,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -92,11 +94,12 @@ fun PlayerLayoutSettingsScreen(onBackClick: () -> Unit) {
                     animationSpec = tween(450, easing = FastOutSlowInEasing),
                     label = "previewCoverSquareness"
                 )
+                val auroraCoverSquareness = remember { mutableFloatStateOf(1f) }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .selectableGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
                 ) {
                     LayoutPreview(
                         label = stringResource(R.string.player_layout_default),
@@ -110,6 +113,14 @@ fun PlayerLayoutSettingsScreen(onBackClick: () -> Unit) {
                         isSelected = preferences.layout == PlayerLayout.EXPRESSIVE,
                         onClick = { viewModel.setLayout(PlayerLayout.EXPRESSIVE) },
                         coverSquareness = coverSquareness,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    LayoutPreview(
+                        label = stringResource(R.string.player_layout_voxo_aurora),
+                        isSelected = preferences.layout == PlayerLayout.VOXO_AURORA,
+                        onClick = { viewModel.setLayout(PlayerLayout.VOXO_AURORA) },
+                        coverSquareness = auroraCoverSquareness,
+                        isAurora = true,
                         modifier = Modifier.weight(1f, fill = false)
                     )
                 }
@@ -147,6 +158,7 @@ private fun LayoutPreview(
     isSelected: Boolean,
     onClick: () -> Unit,
     coverSquareness: State<Float>?,
+    isAurora: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
@@ -155,7 +167,7 @@ private fun LayoutPreview(
             .widthIn(max = 220.dp)
             .clip(RoundedCornerShape(PreviewCorner))
             .selectable(selected = isSelected, role = Role.RadioButton, onClick = onClick)
-            .padding(8.dp),
+            .padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
@@ -164,7 +176,7 @@ private fun LayoutPreview(
                 .aspectRatio(9f / 18f)
                 .clip(RoundedCornerShape(PreviewCorner))
                 .background(colors.primaryContainer)
-                .playerPicture(colors, coverSquareness)
+                .playerPicture(colors, coverSquareness, isAurora)
                 .border(
                     width = if (isSelected) 3.dp else 1.dp,
                     color = if (isSelected) colors.primary else colors.outlineVariant,
@@ -172,13 +184,13 @@ private fun LayoutPreview(
                 )
         )
         Row(
-            modifier = Modifier.padding(top = 10.dp),
+            modifier = Modifier.padding(top = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(20.dp)
+                    .size(16.dp)
                     .clip(CircleShape)
                     .then(
                         if (isSelected) {
@@ -194,13 +206,13 @@ private fun LayoutPreview(
                         imageVector = Icons.Rounded.Check,
                         contentDescription = null,
                         tint = colors.onPrimary,
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(12.dp)
                     )
                 }
             }
             Text(
                 text = label,
-                style = MaterialTheme.typography.titleSmall,
+                style = MaterialTheme.typography.labelSmall,
                 color = if (isSelected) colors.primary else colors.onSurface,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f, fill = false)
@@ -210,11 +222,18 @@ private fun LayoutPreview(
 }
 
 /** Draws a small player in [colors]. All its measures are fractions of its width. */
-private fun Modifier.playerPicture(colors: ColorScheme, coverSquareness: State<Float>?): Modifier =
-    drawWithCache {
+private fun Modifier.playerPicture(
+    colors: ColorScheme,
+    coverSquareness: State<Float>?,
+    isAurora: Boolean = false
+): Modifier = drawWithCache {
         val w = size.width
         val coverBrush = Brush.linearGradient(
-            colors = listOf(colors.tertiary, colors.primary),
+            colors = if (isAurora) {
+                listOf(Color(0xFF4A0B1C), Color(0xFFFF3158), Color(0xFF160A10))
+            } else {
+                listOf(colors.tertiary, colors.primary)
+            },
             start = Offset.Zero,
             end = Offset(w, w)
         )
@@ -244,6 +263,7 @@ private fun Modifier.playerPicture(colors: ColorScheme, coverSquareness: State<F
                     }
                 }
                 drawTopBar(colors)
+                if (isAurora) drawAuroraPreviewFlow()
                 if (coverSquareness == null) drawDefaultControls(colors) else drawExpressiveControls(colors)
             }
         }
@@ -287,6 +307,27 @@ private fun DrawScope.drawExpressiveControls(colors: ColorScheme) {
 private fun DrawScope.drawSeekBar(color: Color, top: Float) {
     drawPill(color.copy(alpha = 0.25f), left = 0.08f, top = top, width = 0.84f, height = 0.025f)
     drawPill(color, left = 0.08f, top = top, width = 0.36f, height = 0.025f)
+}
+
+
+private fun DrawScope.drawAuroraPreviewFlow() {
+    val w = size.width
+    val y = w * 1.48f
+    val red = Color(0xFFFF3158)
+    val pale = Color(0xFFF3B7C2)
+    val redWave = androidx.compose.ui.graphics.Path().apply {
+        moveTo(-w * 0.1f, y)
+        cubicTo(w * 0.22f, y - w * 0.24f, w * 0.35f, y + w * 0.22f, w * 0.58f, y)
+        cubicTo(w * 0.78f, y - w * 0.22f, w * 0.9f, y + w * 0.18f, w * 1.1f, y - w * 0.04f)
+    }
+    val paleWave = androidx.compose.ui.graphics.Path().apply {
+        moveTo(-w * 0.1f, y + w * 0.05f)
+        cubicTo(w * 0.2f, y - w * 0.1f, w * 0.43f, y + w * 0.18f, w * 0.62f, y + w * 0.02f)
+        cubicTo(w * 0.8f, y - w * 0.1f, w * 0.96f, y + w * 0.1f, w * 1.1f, y)
+    }
+    drawPath(redWave, red.copy(alpha = 0.18f), style = androidx.compose.ui.graphics.drawscope.Stroke(w * 0.08f))
+    drawPath(redWave, red.copy(alpha = 0.8f), style = androidx.compose.ui.graphics.drawscope.Stroke(w * 0.012f))
+    drawPath(paleWave, pale.copy(alpha = 0.55f), style = androidx.compose.ui.graphics.drawscope.Stroke(w * 0.008f))
 }
 
 /** A round rect in fractions of the width of the picture, fully round unless it has a [corner]. */
