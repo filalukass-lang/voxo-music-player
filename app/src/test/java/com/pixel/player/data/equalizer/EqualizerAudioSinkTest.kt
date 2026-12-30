@@ -66,6 +66,38 @@ class EqualizerAudioSinkTest {
     }
 
     @Test
+    fun hiResPreSinkCap_remainsReadyAfterEndOfTrackForGaplessNextTrack() {
+        acceptEveryBuffer()
+        val resamplingSink = EqualizerAudioSink(
+            delegate = delegate,
+            settings = settings,
+            resampleHiResBeforeSink = true
+        )
+        resamplingSink.configure(
+            pcmFormat(C.ENCODING_PCM_FLOAT, sampleRate = 384_000),
+            0,
+            null
+        )
+
+        fun inputBlock() = ByteBuffer.allocateDirect(512 * Float.SIZE_BYTES)
+            .order(ByteOrder.nativeOrder())
+            .apply {
+                repeat(512) { putFloat(0.125f) }
+                flip()
+            }
+
+        assertThat(resamplingSink.handleBuffer(inputBlock(), 0, 1)).isTrue()
+        resamplingSink.playToEndOfStream()
+        assertThat(resamplingSink.handleBuffer(inputBlock(), 1_000, 1)).isTrue()
+
+        // Each 256-frame stereo block is reduced to 128 frames. The EOS callback for the first
+        // track must not leave the pre-sink filter closed when the next same-format track starts.
+        assertThat(forwarded).hasSize(2)
+        assertThat(forwarded[0].remaining()).isEqualTo(128 * 2 * Float.SIZE_BYTES)
+        assertThat(forwarded[1].remaining()).isEqualTo(128 * 2 * Float.SIZE_BYTES)
+    }
+
+    @Test
     fun activeEffects_forwardAProcessedCopyAndConsumeTheInput() {
         acceptEveryBuffer()
         settings.value = AudioEffectsSettings(equalizerEnabled = true, bandLevelsDb = List(10) { -15 })
