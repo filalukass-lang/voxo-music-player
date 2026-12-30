@@ -70,6 +70,31 @@ class HiResSampleRateCapAudioProcessorTest {
     }
 
     @Test
+    fun queueInput_resamplesPacked24BitPcmWithoutChangingDcLevel() {
+        val processor = HiResSampleRateCapAudioProcessor()
+        processor.configure(AudioFormat(384_000, 2, C.ENCODING_PCM_24BIT))
+        val inputFrames = 512
+        val left = 4_000_000
+        val right = -2_000_000
+        val input = ByteBuffer.allocateDirect(inputFrames * 2 * 3).order(ByteOrder.nativeOrder())
+        repeat(inputFrames) {
+            input.put24(left)
+            input.put24(right)
+        }
+        input.flip()
+
+        processor.queueInput(input)
+        val output = readPcm24(processor.getOutput())
+
+        assertThat(output).hasSize(inputFrames)
+        val steadyState = output.drop(64)
+        val leftMean = steadyState.filterIndexed { index, _ -> index % 2 == 0 }.average()
+        val rightMean = steadyState.filterIndexed { index, _ -> index % 2 == 1 }.average()
+        assertThat(leftMean).isWithin(2_000.0).of(left.toDouble())
+        assertThat(rightMean).isWithin(2_000.0).of(right.toDouble())
+    }
+
+    @Test
     fun queueInput_preservesAudibleLowFrequencyTone() {
         val output = processPcm16Tone(frequencyHz = 1_000.0, amplitude = 0.8)
         val rms = stereoRms(output.drop(64))
@@ -243,6 +268,35 @@ class HiResSampleRateCapAudioProcessorTest {
         for (sample in samples) buffer.putFloat(sample)
         buffer.flip()
         return buffer
+    }
+
+    private fun ByteBuffer.put24(value: Int) {
+        if (ByteOrder.nativeOrder() == ByteOrder.LITTLE_ENDIAN) {
+            put(value.toByte())
+            put((value shr 8).toByte())
+            put((value shr 16).toByte())
+        } else {
+            put((value shr 16).toByte())
+            put((value shr 8).toByte())
+            put(value.toByte())
+        }
+    }
+
+    private fun readPcm24(buffer: ByteBuffer): List<Int> {
+        val duplicate = buffer.duplicate().order(ByteOrder.nativeOrder())
+        val samples = mutableListOf<Int>()
+        while (duplicate.remaining() >= 3) {
+            val b0 = duplicate.get().toInt() and 0xFF
+            val b1 = duplicate.get().toInt() and 0xFF
+            val b2 = duplicate.get().toInt() and 0xFF
+            val bits = if (ByteOrder.nativeOrder() == ByteOrder.LITTLE_ENDIAN) {
+                b0 or (b1 shl 8) or (b2 shl 16)
+            } else {
+                (b0 shl 16) or (b1 shl 8) or b2
+            }
+            samples += if ((bits and 0x800000) != 0) bits or -0x1000000 else bits
+        }
+        return samples
     }
 
     private fun readShorts(buffer: ByteBuffer): List<Int> {
