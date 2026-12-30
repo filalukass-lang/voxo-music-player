@@ -1,12 +1,16 @@
 package com.pixel.player.data.chapters
 
-import androidx.media3.extractor.VorbisUtil
+import androidx.annotation.OptIn
+import androidx.media3.common.Metadata
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.extractor.metadata.id3.Id3Decoder
+import androidx.media3.extractor.metadata.vorbis.VorbisComment
 import com.google.common.truth.Truth.assertThat
 import java.nio.ByteBuffer
 import org.junit.jupiter.api.Test
 
-/** Reads tags as Media3 hands them over, decoded from the bytes in the file. */
+/** Tests chapter extraction from the Metadata entries produced by Media3's extractors. */
+@OptIn(UnstableApi::class)
 class MetadataChaptersTest {
 
     @Test
@@ -97,9 +101,17 @@ class MetadataChaptersTest {
         assertThat(MetadataChapters.mayHaveChapters(id3(textFrame("Song")))).isFalse()
     }
 
-    private fun comments(vararg comments: String) = checkNotNull(
-        VorbisUtil.parseVorbisComments(comments.toList())
-    )
+    private fun comments(vararg comments: String): Metadata {
+        val entries = comments.map { comment ->
+            val separator = comment.indexOf('=')
+            require(separator > 0) { "Malformed Vorbis comment fixture: $comment" }
+            VorbisComment(
+                key = comment.substring(0, separator),
+                value = comment.substring(separator + 1)
+            )
+        }
+        return Metadata(entries)
+    }
 
     private fun id3(vararg frames: ByteArray) = frames.fold(ByteArray(0)) { all, part -> all + part }.let { body ->
         val tag = "ID3".toByteArray() + byteArrayOf(4, 0, 0) + syncSafe(body.size) + body
