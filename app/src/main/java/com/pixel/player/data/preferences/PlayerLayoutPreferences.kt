@@ -16,14 +16,17 @@ enum class PlayerLayout(val storageKey: String) {
     DEFAULT("default"),
 
     /** The cover runs to the edges of the screen, above large song details and controls. */
-    EXPRESSIVE("expressive");
+    EXPRESSIVE("expressive"),
+
+    /** A mechanical, cassette-era player skin which reuses the existing playback controls. */
+    WALKMAN("walkman");
 
     companion object {
         fun fromStorageKey(key: String?): PlayerLayout = entries.firstOrNull { it.storageKey == key } ?: DEFAULT
     }
 }
 
-/** @property squareCover whether [PlayerLayout.EXPRESSIVE] shows the cover inset with rounded corners. */
+/** @property squareCover whether [PlayerLayout.EXPRESSIVE] or [PlayerLayout.WALKMAN] shows the cover inset with rounded corners. */
 @Immutable
 data class PlayerLayoutPreferences(
     val layout: PlayerLayout = PlayerLayout.DEFAULT,

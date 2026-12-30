@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
@@ -20,18 +21,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
@@ -67,7 +73,8 @@ internal fun PlayPauseMorphButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     spinAllowed: Boolean = false,
-    interactionSource: MutableInteractionSource? = null
+    interactionSource: MutableInteractionSource? = null,
+    walkmanStyle: Boolean = false
 ) {
     val shapes = remember(shapeStyle) { PlayPauseMorphShapes(shapeStyle) }
     val progress = animateFloatAsState(
@@ -98,20 +105,28 @@ internal fun PlayPauseMorphButton(
                 .matchParentSize()
                 .graphicsLayer {
                     val fraction = progress.value
-                    shape = shapes.shapeAt(fraction)
+                    shape = if (walkmanStyle) RoundedCornerShape(12.dp) else shapes.shapeAt(fraction)
                     clip = true
                     // Weighted by the morph so a pill never turns; the cookie's 9-fold symmetry
                     // hides the wrap from one lobe to the next.
                     rotationZ = spinAngle.floatValue * fraction.coerceIn(0f, 1f)
                 }
-                .drawBehind { drawRect(animatedContainerColor.value) }
+                .drawBehind {
+                    if (walkmanStyle) drawWalkmanTransportKey()
+                    else drawRect(animatedContainerColor.value)
+                }
                 .indication(interaction, ripple())
         )
-        MorphingPlayPauseIcon(
-            isPlaying = isPlaying,
-            tint = contentColor,
-            size = iconSize
-        )
+        Box(
+            modifier = Modifier.matchParentSize().offset(y = if (walkmanStyle) 9.dp else 0.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            MorphingPlayPauseIcon(
+                isPlaying = isPlaying,
+                tint = contentColor,
+                size = iconSize
+            )
+        }
     }
 }
 

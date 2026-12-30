@@ -52,6 +52,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -448,19 +449,34 @@ fun FullPlayerContent(
 
     val playerLayoutViewModel: PlayerLayoutViewModel = hiltViewModel()
     val playerLayout by playerLayoutViewModel.preferences.collectAsStateWithLifecycle()
-    val isExpressive = playerLayout?.layout == PlayerLayout.EXPRESSIVE &&
-        fitsExpressivePlayer(LocalWindowInfo.current.containerDpSize, LocalDensity.current.fontScale)
+    val fitsPortraitPlayer = fitsExpressivePlayer(
+        LocalWindowInfo.current.containerDpSize,
+        LocalDensity.current.fontScale
+    )
+    val isExpressive = playerLayout?.layout == PlayerLayout.EXPRESSIVE && fitsPortraitPlayer
+    val isWalkman = playerLayout?.layout == PlayerLayout.WALKMAN && fitsPortraitPlayer
     val isSquareCover = playerLayout?.squareCover == true
     // The top bar is on a darkened part of the cover then, whatever the theme.
-    val isCoverUnderTopBar = isExpressive && !isSquareCover
-    val topBarContentColor = if (isCoverUnderTopBar) Color.White else playerOnBaseColor
-    val topBarSecondaryColor = if (isCoverUnderTopBar) {
+    val isCoverUnderTopBar = (isExpressive || isWalkman) && !isSquareCover
+    val topBarContentColor = when {
+        isWalkman -> Color.White
+        isCoverUnderTopBar -> Color.White
+        else -> playerOnBaseColor
+    }
+    val topBarSecondaryColor = if (isWalkman || isCoverUnderTopBar) {
         Color.White.copy(alpha = SecondaryOnPrimaryContainerAlpha)
     } else {
         playerSecondaryColor
     }
-    val topBarButtonColor = playerOnAccentColor.copy(alpha = if (isCoverUnderTopBar) 0.9f else 0.7f)
-    LightStatusBarIcons(active = isCoverUnderTopBar && allowRealtimeUpdates && !showLyricsSheet)
+    val topBarButtonColor = if (isWalkman) {
+        Color.Transparent
+    } else {
+        playerOnAccentColor.copy(alpha = if (isCoverUnderTopBar) 0.9f else 0.7f)
+    }
+    val statusBarHeightPx = with(LocalDensity.current) {
+        WindowInsets.statusBars.getTop(this).toFloat()
+    }
+    LightStatusBarIcons(active = (isCoverUnderTopBar || isWalkman) && allowRealtimeUpdates && !showLyricsSheet)
 
     val onLyricsClick = {
         if (isFoldableTwoPane) {
@@ -738,11 +754,12 @@ fun FullPlayerContent(
             expansionFractionProvider = expansionFractionProvider,
             isPlayingProvider = isPlayingProvider,
             currentSheetState = currentSheetState,
-            progressActiveColor = progressActiveColor,
+            progressActiveColor = if (isWalkman) playerAccentColor else progressActiveColor,
             playerOnBaseColor = playerOnBaseColor,
             allowRealtimeUpdates = allowMotion,
             isSheetDragGestureActive = isSheetDragGestureActive,
-            loadingTweaks = loadingTweaks
+            loadingTweaks = loadingTweaks,
+            walkmanStyle = isWalkman
         )
     }
 
@@ -788,16 +805,24 @@ fun FullPlayerContent(
             },
             onAddToPlaylistClick = { showAddToPlaylistSheet = true },
             isLiveStation = RadioStationMedia.isStation(song.id),
-            isExpressive = isExpressive
+            isExpressive = isExpressive || isWalkman,
+            walkmanStyle = isWalkman
         )
     }
 
     val portraitSongMetadataSection: @Composable () -> Unit = {
         FullPlayerSongMetadataSection(
             isLarge = isExpressive,
+            walkmanStyle = isWalkman,
             // A live station cannot be a favorite of the library.
-            trailingContent = if (isExpressive && !RadioStationMedia.isStation(song.id)) {
-                { PlayerFavoriteButton(isFavoriteProvider = isFavoriteProvider, onToggle = onFavoriteToggle) }
+            trailingContent = if ((isExpressive || isWalkman) && !RadioStationMedia.isStation(song.id)) {
+                {
+                    PlayerFavoriteButton(
+                        isFavoriteProvider = isFavoriteProvider,
+                        onToggle = onFavoriteToggle,
+                        walkmanStyle = isWalkman
+                    )
+                }
             } else {
                 null
             },
@@ -847,7 +872,17 @@ fun FullPlayerContent(
         containerColor = Color.Transparent,
         // Without the keyboard: it belongs to a dialog above, and would squeeze the player behind it.
         contentWindowInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout),
-        modifier = Modifier.focusReachableWhile { !panels.isLyricsSheetOpen }
+        modifier = Modifier
+            .focusReachableWhile { !panels.isLyricsSheetOpen }
+            .then(
+                if (isWalkman) {
+                    Modifier.walkmanDeviceBackdrop(
+                        shell = playerBackground,
+                        accent = playerAccentColor,
+                        statusBarHeightPx = statusBarHeightPx
+                    )
+                } else Modifier
+            )
             .pointerInput(currentSheetState, queueGestureBottomExclusionPx, isFoldableTwoPane) {
             // The queue has its own pane there and no sheet to pull up.
             if (isFoldableTwoPane) return@pointerInput
@@ -913,6 +948,7 @@ fun FullPlayerContent(
                        )
             ) {
                 TopAppBar(
+                    modifier = if (isWalkman) Modifier.walkmanTopBarFrame(playerBackground, statusBarHeightPx) else Modifier,
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = Color.Transparent,
                         titleContentColor = topBarContentColor,
@@ -959,8 +995,17 @@ fun FullPlayerContent(
                             Box(
                                 modifier = Modifier
                                     .size(42.dp)
-                                    .clip(CircleShape)
-                                    .background(topBarButtonColor)
+                                    .then(
+                                        if (isWalkman) {
+                                            Modifier.walkmanMetalButton(
+                                                shape = CircleShape,
+                                                cornerRadius = 21.dp,
+                                                accent = playerAccentColor
+                                            )
+                                        } else {
+                                            Modifier.clip(CircleShape).background(topBarButtonColor)
+                                        }
+                                    )
                                     .clickable(onClick = onCollapse),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -990,7 +1035,8 @@ fun FullPlayerContent(
                                     compactActions -> 72.dp
                                     screenWidthDp >= 600.dp -> 240.dp
                                     else -> 112.dp
-                                }
+                                },
+                                walkmanStyle = isWalkman
                             )
                             val canBookmark = remember(song.id, song.contentUriString, song.path) {
                                 SongAction.BOOKMARK in song.actionsIn(context.dataDir)
@@ -999,8 +1045,17 @@ fun FullPlayerContent(
                                 Box(
                                     modifier = Modifier
                                         .size(actionSize)
-                                        .clip(CircleShape)
-                                        .background(topBarButtonColor)
+                                        .then(
+                                            if (isWalkman) {
+                                                Modifier.walkmanMetalButton(
+                                                    shape = RoundedCornerShape(7.dp),
+                                                    cornerRadius = 7.dp,
+                                                    accent = playerAccentColor
+                                                )
+                                            } else {
+                                                Modifier.clip(CircleShape).background(topBarButtonColor)
+                                            }
+                                        )
                                         .clickable {
                                             val positionMs = currentPositionProvider()
                                             bookmarkDraft = BookmarkDraft.of(
@@ -1119,6 +1174,39 @@ fun FullPlayerContent(
                     songMetadataSection = landscapeSongMetadataSection,
                     playerProgressSection = playerProgressSection,
                     controlsSection = controlsSection
+                )
+
+            } else if (isWalkman) {
+                WalkmanPlayerContent(
+                    isSquareCover = isSquareCover,
+                    paddingValues = paddingValues,
+                    backgroundColor = playerBackground,
+                    isOnCoverBackdrop = isOnCoverBackdrop,
+                    cover = { squareness ->
+                        ExpressiveCoverSection(
+                            gate = sectionGates.cover,
+                            squareness = squareness,
+                            song = song,
+                            currentPlaybackQueue = currentPlaybackQueue,
+                            currentMediaItemIndex = currentQueueIndex ?: currentMediaItemIndex,
+                            loadingTweaks = loadingTweaks,
+                            isSheetDragGestureActive = isSheetDragGestureActive,
+                            expansionFractionProvider = expansionFractionProvider,
+                            currentSheetState = currentSheetState,
+                            isPlayingProvider = isPlayingProvider,
+                            playWhenReadyProvider = playWhenReadyProvider,
+                            placeholderColor = placeholderColor,
+                            placeholderOnColor = placeholderOnColor,
+                            albumArtQuality = albumArtQuality,
+                            requestedScrollIndex = pendingCarouselIndex,
+                            onSongSelected = onAlbumSongSelected,
+                            onAlbumClick = onCoverAlbumClick,
+                            onCoverSeek = onCoverSeek
+                        )
+                    },
+                    songMetadata = portraitSongMetadataSection,
+                    playerProgress = playerProgressSection,
+                    controls = controlsSection
                 )
             } else if (isExpressive) {
                 ExpressivePlayerContent(
@@ -1470,10 +1558,16 @@ private fun FullPlayerControlsSection(
     onAddToPlaylistClick: () -> Unit,
     isLiveStation: Boolean,
     /** Larger transport buttons, and no favorite button in the toolbar: it is beside the title. */
-    isExpressive: Boolean
+    isExpressive: Boolean,
+    /** Applies the Walkman metal face without changing any playback action. */
+    walkmanStyle: Boolean = false
 ) {
-    val transportHeight = if (isExpressive) ExpressiveTransportHeight else 80.dp
-    val sectionHeight = transportHeight + 102.dp
+    val transportHeight = when {
+        walkmanStyle -> 102.dp
+        isExpressive -> ExpressiveTransportHeight
+        else -> 80.dp
+    }
+    val sectionHeight = transportHeight + if (walkmanStyle) 66.dp else 102.dp
     val pressAnimationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val shouldDelay = loadingTweaks.delayAll || loadingTweaks.delayControls
 
@@ -1508,7 +1602,11 @@ private fun FullPlayerControlsSection(
                 onPlayPause = onPlayPause,
                 onNext = onNext,
                 height = transportHeight,
-                playPauseWeight = if (isExpressive) EXPRESSIVE_PLAY_PAUSE_WEIGHT else 1.25f,
+                playPauseWeight = when {
+                    walkmanStyle -> 2.05f
+                    isExpressive -> EXPRESSIVE_PLAY_PAUSE_WEIGHT
+                    else -> 1.25f
+                },
                 playPauseIconSize = if (isExpressive) 44.dp else 36.dp,
                 pressAnimationSpec = pressAnimationSpec,
                 releaseDelay = 220L,
@@ -1516,15 +1614,16 @@ private fun FullPlayerControlsSection(
                 spinAllowed = spinAllowed,
                 colorOtherButtons = transportSkipColors.container,
                 colorPlayPause = transportPlayPauseColors.container,
-                tintPlayPauseIcon = transportPlayPauseColors.content,
-                tintOtherIcons = transportSkipColors.content,
+                tintPlayPauseIcon = if (walkmanStyle) Color(0xFF252A2D) else transportPlayPauseColors.content,
+                tintOtherIcons = if (walkmanStyle) Color(0xFF252A2D) else transportSkipColors.content,
                 colorPreviousButton = transportSkipColors.container,
                 colorNextButton = transportSkipColors.container,
-                tintPreviousIcon = transportSkipColors.content,
-                tintNextIcon = transportSkipColors.content
+                tintPreviousIcon = if (walkmanStyle) Color(0xFF252A2D) else transportSkipColors.content,
+                tintNextIcon = if (walkmanStyle) Color(0xFF252A2D) else transportSkipColors.content,
+                walkmanStyle = walkmanStyle
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(if (walkmanStyle) 8.dp else 14.dp))
 
             val scheme = LocalMaterialTheme.current
             val colors = remember(scheme) { PlayerToolbarColors(scheme) }
@@ -1644,7 +1743,8 @@ private fun FullPlayerControlsSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 4.dp)
-                    .padding(bottom = 6.dp)
+                    .padding(bottom = 6.dp),
+                walkmanStyle = walkmanStyle
             )
         }
     }
@@ -1670,7 +1770,8 @@ private fun FullPlayerProgressSection(
     playerOnBaseColor: Color,
     allowRealtimeUpdates: Boolean,
     isSheetDragGestureActive: Boolean,
-    loadingTweaks: FullPlayerLoadingTweaks
+    loadingTweaks: FullPlayerLoadingTweaks,
+    walkmanStyle: Boolean = false
 ) {
     // A live station has no timeline to seek in.
     if (RadioStationMedia.isStation(song.id)) {
@@ -1705,12 +1806,17 @@ private fun FullPlayerProgressSection(
         isPlayingProvider = isPlayingProvider,
         currentSheetState = currentSheetState,
         activeTrackColor = progressActiveColor,
-        inactiveTrackColor = playerOnBaseColor.copy(alpha = 0.2f),
+        inactiveTrackColor = if (walkmanStyle) {
+            Color(0xFF353B3F).copy(alpha = 0.35f)
+        } else {
+            playerOnBaseColor.copy(alpha = 0.2f)
+        },
         thumbColor = progressActiveColor,
-        timeTextColor = playerOnBaseColor,
+        timeTextColor = if (walkmanStyle) Color(0xFF252A2D) else playerOnBaseColor,
         allowRealtimeUpdates = allowRealtimeUpdates,
         isSheetDragGestureActive = isSheetDragGestureActive,
-        loadingTweaks = loadingTweaks
+        loadingTweaks = loadingTweaks,
+        walkmanStyle = walkmanStyle
     )
 }
 
@@ -1781,6 +1887,7 @@ private fun FullPlayerSongMetadataSection(
     onArtistClick: () -> Unit,
     isPlayingProvider: () -> Boolean = { true },
     isLarge: Boolean = false,
+    walkmanStyle: Boolean = false,
     trailingContent: (@Composable () -> Unit)? = null
 ) {
     val shouldDelay = loadingTweaks.delayAll || loadingTweaks.delaySongMetadata
@@ -1792,14 +1899,14 @@ private fun FullPlayerSongMetadataSection(
         applyPlaceholderDelayOnClose = loadingTweaks.applyPlaceholdersOnClose,
         switchOnDragRelease = loadingTweaks.switchOnDragRelease,
         isSheetDragGestureActive = isSheetDragGestureActive,
-        sharedBoundsModifier = Modifier.fillMaxWidth().heightIn(min = 70.dp),
+        sharedBoundsModifier = Modifier.fillMaxWidth().heightIn(min = if (walkmanStyle) 36.dp else 70.dp),
         expansionFractionProvider = expansionFractionProvider,
         isExpandedOverride = currentSheetState == PlayerSheetState.EXPANDED,
         delayAppearThreshold = loadingTweaks.contentAppearThresholdPercent / 100f,
         delayCloseThreshold = 1f - (loadingTweaks.contentCloseThresholdPercent / 100f),
         placeholder = {
             if (loadingTweaks.transparentPlaceholders) {
-                Box(Modifier.fillMaxWidth().height(70.dp))
+                Box(Modifier.fillMaxWidth().height(if (walkmanStyle) 36.dp else 70.dp))
             } else {
                 MetadataPlaceholder(
                     expansionFractionProvider = expansionFractionProvider,
@@ -1824,6 +1931,7 @@ private fun FullPlayerSongMetadataSection(
             onClickArtist = onArtistClick,
             isPlayingProvider = isPlayingProvider,
             isLarge = isLarge,
+            walkmanStyle = walkmanStyle,
             trailingContent = trailingContent
         )
     }
@@ -2184,12 +2292,13 @@ private fun SongMetadataDisplaySection(
     modifier: Modifier = Modifier,
     isPlayingProvider: () -> Boolean = { true },
     isLarge: Boolean = false,
+    walkmanStyle: Boolean = false,
     trailingContent: (@Composable () -> Unit)? = null
 ) {
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 70.dp),
+            .heightIn(min = if (walkmanStyle) 36.dp else 70.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         song?.let { currentSong ->
@@ -2210,7 +2319,8 @@ private fun SongMetadataDisplaySection(
                     .weight(1f)
                     .align(Alignment.CenterVertically),
                 isPlayingProvider = isPlayingProvider,
-                isLarge = isLarge
+                isLarge = isLarge,
+                walkmanStyle = walkmanStyle
             )
         }
         
@@ -2299,6 +2409,7 @@ private fun PlayerProgressBarSection(
     allowRealtimeUpdates: Boolean = true,
     isSheetDragGestureActive: Boolean = false,
     loadingTweaks: FullPlayerLoadingTweaks? = null,
+    walkmanStyle: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val progressSectionHorizontalInset = 0.dp
@@ -2363,14 +2474,14 @@ private fun PlayerProgressBarSection(
         applyPlaceholderDelayOnClose = loadingTweaks?.applyPlaceholdersOnClose ?: true,
         switchOnDragRelease = loadingTweaks?.switchOnDragRelease ?: false,
         isSheetDragGestureActive = isSheetDragGestureActive,
-        sharedBoundsModifier = Modifier.fillMaxWidth().heightIn(min = 70.dp),
+        sharedBoundsModifier = Modifier.fillMaxWidth().heightIn(min = if (walkmanStyle) 46.dp else 70.dp),
         expansionFractionProvider = expansionFractionProvider,
         isExpandedOverride = currentSheetState == PlayerSheetState.EXPANDED,
         delayAppearThreshold = (loadingTweaks?.contentAppearThresholdPercent ?: 0) / 100f,
         delayCloseThreshold = 1f - ((loadingTweaks?.contentCloseThresholdPercent ?: 0) / 100f),
         placeholder = {
              if (loadingTweaks?.transparentPlaceholders == true) {
-                 Box(Modifier.fillMaxWidth().heightIn(min = 70.dp))
+                 Box(Modifier.fillMaxWidth().heightIn(min = if (walkmanStyle) 46.dp else 70.dp))
              } else {
                  ProgressPlaceholder(
                      color = placeholderColor,
@@ -2383,7 +2494,7 @@ private fun PlayerProgressBarSection(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .heightIn(min = 70.dp)
+                .heightIn(min = if (walkmanStyle) 46.dp else 70.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -2405,7 +2516,8 @@ private fun PlayerProgressBarSection(
                     inactiveTrackColor = inactiveTrackColor,
                     isPlaying = shouldAnimateWavyProgress,
                     isVisible = isVisible,
-                    trackEdgePadding = progressSectionHorizontalInset
+                    trackEdgePadding = progressSectionHorizontalInset,
+                    verticalPadding = if (walkmanStyle) 3.dp else 8.dp
                 )
             }
 
@@ -2420,8 +2532,9 @@ private fun PlayerProgressBarSection(
                     showRemainingTime = showRemainingTime,
                     onShowRemainingTimeChange = onShowRemainingTimeChange,
                     onLongClick = abLoopController::cycle,
-                    reserveChipTouchArea = showAudioFileInfo,
-                    horizontalTrackInset = progressSectionHorizontalInset
+                    reserveChipTouchArea = showAudioFileInfo && !walkmanStyle,
+                    horizontalTrackInset = progressSectionHorizontalInset,
+                    compactTouchTarget = walkmanStyle
                 )
             }
         }
@@ -2440,7 +2553,8 @@ private fun EfficientSlider(
     inactiveTrackColor: Color,
     isPlaying: Boolean,
     isVisible: Boolean,
-    trackEdgePadding: Dp
+    trackEdgePadding: Dp,
+    verticalPadding: Dp = 8.dp
 ) {
     val haptics = LocalHapticFeedback.current
     val currentOnValueChange = rememberUpdatedState(onValueChange)
@@ -2472,7 +2586,7 @@ private fun EfficientSlider(
         semanticsLabel = stringResource(R.string.cd_playback_position),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 8.dp, horizontal = 0.dp)
+            .padding(vertical = verticalPadding, horizontal = 0.dp)
     )
 }
 
@@ -2488,7 +2602,8 @@ private fun EfficientTimeLabels(
     onShowRemainingTimeChange: (Boolean) -> Unit,
     onLongClick: () -> Unit,
     reserveChipTouchArea: Boolean,
-    horizontalTrackInset: Dp
+    horizontalTrackInset: Dp,
+    compactTouchTarget: Boolean = false
 ) {
     val coarsePositionMs by remember(isVisible, positionState) {
         derivedStateOf {
@@ -2536,7 +2651,8 @@ private fun EfficientTimeLabels(
                 AudioQualityChip(
                     quality = audioQuality,
                     contentColor = textColor,
-                    onClick = onAudioQualityClick
+                    onClick = onAudioQualityClick,
+                    touchTargetSize = if (compactTouchTarget) 40.dp else AudioQualityChipTouchHeight
                 )
             }
         },
@@ -2793,7 +2909,8 @@ private fun PlayerSongInfo(
     onClickArtist: () -> Unit,
     modifier: Modifier = Modifier,
     isPlayingProvider: () -> Boolean = { true },
-    isLarge: Boolean = false
+    isLarge: Boolean = false,
+    walkmanStyle: Boolean = false
 ) {
     val coroutineScope = rememberCoroutineScope()
     var isNavigatingToArtist by remember { mutableStateOf(false) }
@@ -2801,86 +2918,120 @@ private fun PlayerSongInfo(
         derivedStateOf { artists.firstOrNull { it.id != 0L && it.id != -1L }?.id ?: artistId }
     }
     val typography = MaterialTheme.typography
-    val titleStyle = (if (isLarge) typography.headlineLarge else typography.headlineSmall).copy(
-        fontWeight = FontWeight.Bold,
-        fontFamily = RoundedSans,
-        color = textColor
-    )
-
-    val artistStyle = (if (isLarge) typography.titleLarge else typography.titleMedium).copy(
-        letterSpacing = 0.sp,
-        color = artistTextColor
-    )
-
-    Column(
-        horizontalAlignment = Alignment.Start,
-            modifier = modifier
-                .padding(vertical = 4.dp)
-                .fillMaxWidth()
-            .graphicsLayer {
-                translationY = (1f - expansionFractionProvider()) * 24f
-            }
-    ) {
-        AutoScrollingTextOnDemand(
-            text = title,
-            style = titleStyle,
-            gradientEdgeColor = gradientEdgeColor,
-            expansionFractionProvider = expansionFractionProvider,
-            modifier = Modifier.fillMaxWidth(),
-            canScroll = isPlayingProvider()
+    val titleStyle = if (walkmanStyle) {
+        typography.titleLarge.copy(
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = RoundedSans,
+            color = textColor,
+            fontSize = 19.sp
         )
-        Spacer(modifier = Modifier.height(2.dp))
-
-
-
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (isExplicit) {
-                ExplicitBadge(tint = { artistTextColor }, size = 18.dp)
+    } else {
+        (if (isLarge) typography.headlineLarge else typography.headlineSmall).copy(
+            fontWeight = FontWeight.Bold,
+            fontFamily = RoundedSans,
+            color = textColor
+        )
+    }
+    val artistStyle = if (walkmanStyle) {
+        typography.titleMedium.copy(letterSpacing = 0.sp, color = artistTextColor, fontSize = 15.sp)
+    } else {
+        (if (isLarge) typography.titleLarge else typography.titleMedium).copy(
+            letterSpacing = 0.sp,
+            color = artistTextColor
+        )
+    }
+    val artistClickModifier = Modifier.combinedClickable(
+        interactionSource = remember { MutableInteractionSource() },
+        indication = null,
+        onClick = {
+            if (isNavigatingToArtist) return@combinedClickable
+            coroutineScope.launch {
+                isNavigatingToArtist = true
+                try {
+                    onClickArtist()
+                } finally {
+                    isNavigatingToArtist = false
+                }
             }
+        },
+        onLongClick = {
+            if (isNavigatingToArtist) return@combinedClickable
+            coroutineScope.launch {
+                isNavigatingToArtist = true
+                try {
+                    playerViewModel.triggerArtistNavigationFromPlayer(resolvedArtistId)
+                } finally {
+                    isNavigatingToArtist = false
+                }
+            }
+        }
+    )
+
+    if (walkmanStyle) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .graphicsLayer { translationY = (1f - expansionFractionProvider()) * 8f },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AutoScrollingTextOnDemand(
+                text = title,
+                style = titleStyle,
+                gradientEdgeColor = gradientEdgeColor,
+                expansionFractionProvider = expansionFractionProvider,
+                modifier = Modifier.weight(1.15f),
+                canScroll = isPlayingProvider()
+            )
+            Spacer(Modifier.size(8.dp))
+            if (isExplicit) ExplicitBadge(tint = { artistTextColor }, size = 14.dp)
             AutoScrollingTextOnDemand(
                 text = artist,
                 style = artistStyle,
                 gradientEdgeColor = gradientEdgeColor,
                 expansionFractionProvider = expansionFractionProvider,
-                modifier = Modifier
-                    .weight(1f)
-                    .combinedClickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {
-                            if (isNavigatingToArtist) return@combinedClickable
-                            coroutineScope.launch {
-                                isNavigatingToArtist = true
-                                try {
-                                    onClickArtist()
-                                } finally {
-                                    isNavigatingToArtist = false
-                                }
-                            }
-                        },
-                        onLongClick = {
-                            if (isNavigatingToArtist) return@combinedClickable
-                            coroutineScope.launch {
-                                isNavigatingToArtist = true
-                                try {
-                                    playerViewModel.triggerArtistNavigationFromPlayer(resolvedArtistId)
-                                } finally {
-                                    isNavigatingToArtist = false
-                                }
-                            }
-                        }
-                    ),
+                modifier = Modifier.weight(0.90f).then(artistClickModifier),
                 canScroll = isPlayingProvider()
             )
         }
-        PlayerChapterLine(
-            songId = songId,
-            style = artistStyle,
-            gradientEdgeColor = gradientEdgeColor,
-            expansionFractionProvider = expansionFractionProvider,
-            isPlayingProvider = isPlayingProvider,
-            onSeek = playerViewModel::seekTo
-        )
+    } else {
+        Column(
+            horizontalAlignment = Alignment.Start,
+            modifier = modifier
+                .padding(vertical = 4.dp)
+                .fillMaxWidth()
+                .graphicsLayer {
+                    translationY = (1f - expansionFractionProvider()) * 24f
+                }
+        ) {
+            AutoScrollingTextOnDemand(
+                text = title,
+                style = titleStyle,
+                gradientEdgeColor = gradientEdgeColor,
+                expansionFractionProvider = expansionFractionProvider,
+                modifier = Modifier.fillMaxWidth(),
+                canScroll = isPlayingProvider()
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isExplicit) ExplicitBadge(tint = { artistTextColor }, size = 18.dp)
+                AutoScrollingTextOnDemand(
+                    text = artist,
+                    style = artistStyle,
+                    gradientEdgeColor = gradientEdgeColor,
+                    expansionFractionProvider = expansionFractionProvider,
+                    modifier = Modifier.weight(1f).then(artistClickModifier),
+                    canScroll = isPlayingProvider()
+                )
+            }
+            PlayerChapterLine(
+                songId = songId,
+                style = artistStyle,
+                gradientEdgeColor = gradientEdgeColor,
+                expansionFractionProvider = expansionFractionProvider,
+                isPlayingProvider = isPlayingProvider,
+                onSeek = playerViewModel::seekTo
+            )
+        }
     }
 }
 

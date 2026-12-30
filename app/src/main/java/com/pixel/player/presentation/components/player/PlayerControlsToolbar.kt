@@ -3,6 +3,7 @@ package com.pixel.player.presentation.components.player
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -35,7 +36,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.SubcomposeLayout
@@ -47,6 +56,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pixel.player.R
@@ -128,18 +138,22 @@ internal fun PlayerControlsToolbar(
     menuActions: ImmutableList<PlayerToolbarAction>,
     containerColor: Color,
     contentColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    walkmanStyle: Boolean = false
 ) {
     if (actions.isEmpty() && menuActions.isEmpty()) return
     SubcomposeLayout(modifier = modifier.fillMaxWidth()) { constraints ->
-        val gapPx = ButtonGroupDefaults.ConnectedSpaceBetween.roundToPx()
+        val toolbarHeight = if (walkmanStyle) WalkmanToolbarHeight else ToolbarHeight
+        val gapPx = if (walkmanStyle) 4.dp.roundToPx() else ButtonGroupDefaults.ConnectedSpaceBetween.roundToPx()
+        val minWidthPx = if (walkmanStyle) WalkmanToolbarMinItemWidth.roundToPx() else ToolbarMinItemWidth.roundToPx()
+        val maxWidthPx = if (walkmanStyle) WalkmanToolbarMaxItemWidth.roundToPx() else ToolbarMaxItemWidth.roundToPx()
         val toolbar = computeToolbarLayout(
             availableWidthPx = constraints.maxWidth,
             buttonCount = actions.size,
             hasMenuItems = menuActions.isNotEmpty(),
             gapPx = gapPx,
-            minItemWidthPx = ToolbarMinItemWidth.roundToPx(),
-            maxItemWidthPx = ToolbarMaxItemWidth.roundToPx()
+            minItemWidthPx = minWidthPx,
+            maxItemWidthPx = maxWidthPx
         )
         // The buttons are told how many fit but not how wide they are, so a pane that is being
         // resized only measures them again.
@@ -150,10 +164,12 @@ internal fun PlayerControlsToolbar(
                 visibleCount = toolbar.visibleCount,
                 slotCount = toolbar.slotCount,
                 containerColor = containerColor,
-                contentColor = contentColor
+                contentColor = contentColor,
+                walkmanStyle = walkmanStyle,
+                buttonHeight = toolbarHeight
             )
         }
-        val height = ToolbarHeight.roundToPx()
+        val height = toolbarHeight.roundToPx()
         val buttonConstraints = Constraints.fixed(toolbar.itemWidthPx.coerceAtLeast(0), height)
         val placeables = buttons.map { it.measure(buttonConstraints) }
         val step = toolbar.itemWidthPx + gapPx
@@ -172,7 +188,9 @@ private fun ToolbarButtons(
     visibleCount: Int,
     slotCount: Int,
     containerColor: Color,
-    contentColor: Color
+    contentColor: Color,
+    walkmanStyle: Boolean,
+    buttonHeight: Dp
 ) {
     for (index in 0 until visibleCount) {
         val action = actions[index]
@@ -181,11 +199,12 @@ private fun ToolbarButtons(
             label = action.label,
             isToggle = action.isToggle,
             checked = action.checked,
-            shapes = toolbarShapes(index, slotCount),
+            shapes = toolbarShapes(index, slotCount, buttonHeight),
             containerColor = containerColor,
             contentColor = contentColor,
             checkedContainerColor = action.checkedContainerColor,
             checkedContentColor = action.checkedContentColor,
+            walkmanStyle = walkmanStyle,
             onClick = action.onClick
         )
     }
@@ -193,16 +212,17 @@ private fun ToolbarButtons(
     if (inMenu.isNotEmpty()) {
         ToolbarMenuButton(
             actions = inMenu,
-            shapes = toolbarShapes(visibleCount, slotCount),
+            shapes = toolbarShapes(visibleCount, slotCount, buttonHeight),
             containerColor = containerColor,
-            contentColor = contentColor
+            contentColor = contentColor,
+            walkmanStyle = walkmanStyle
         )
     }
 }
 
 @Composable
-private fun toolbarShapes(index: Int, slotCount: Int): ToggleButtonShapes = when {
-    slotCount == 1 -> ToggleButtonDefaults.shapesFor(ToolbarHeight)
+private fun toolbarShapes(index: Int, slotCount: Int, height: Dp): ToggleButtonShapes = when {
+    slotCount == 1 -> ToggleButtonDefaults.shapesFor(height)
     index == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
     index == slotCount - 1 -> ButtonGroupDefaults.connectedTrailingButtonShapes()
     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
@@ -219,6 +239,7 @@ private fun ToolbarButton(
     contentColor: Color,
     checkedContainerColor: Color,
     checkedContentColor: Color,
+    walkmanStyle: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -228,16 +249,16 @@ private fun ToolbarButton(
             onCheckedChange = { onClick() },
             shapes = shapes,
             colors = ToggleButtonDefaults.colors(
-                containerColor = containerColor,
-                contentColor = contentColor,
-                checkedContainerColor = checkedContainerColor,
-                checkedContentColor = checkedContentColor
+                containerColor = if (walkmanStyle) Color.Transparent else containerColor,
+                contentColor = if (walkmanStyle) Color(0xFF252A2D) else contentColor,
+                checkedContainerColor = if (walkmanStyle) Color.Transparent else checkedContainerColor,
+                checkedContentColor = if (walkmanStyle) Color(0xFF252A2D) else checkedContentColor
             ),
             elevation = null,
             contentPadding = PaddingValues(0.dp),
             modifier = modifier.semantics { contentDescription = label }
         ) {
-            ToolbarIcon(icon)
+            if (walkmanStyle) WalkmanToolbarFace(icon, checked, checkedContainerColor) else ToolbarIcon(icon)
         }
     } else {
         val stateOn = stringResource(R.string.a11y_toggle_on)
@@ -248,8 +269,8 @@ private fun ToolbarButton(
                 pressedShape = shapes.pressedShape
             ),
             colors = ButtonDefaults.buttonColors(
-                containerColor = if (checked) checkedContainerColor else containerColor,
-                contentColor = if (checked) checkedContentColor else contentColor
+                containerColor = if (walkmanStyle) Color.Transparent else if (checked) checkedContainerColor else containerColor,
+                contentColor = if (walkmanStyle) Color(0xFF252A2D) else if (checked) checkedContentColor else contentColor
             ),
             elevation = null,
             contentPadding = PaddingValues(0.dp),
@@ -258,8 +279,42 @@ private fun ToolbarButton(
                 if (checked) stateDescription = stateOn
             }
         ) {
-            ToolbarIcon(icon)
+            if (walkmanStyle) WalkmanToolbarFace(icon, checked, checkedContainerColor) else ToolbarIcon(icon)
         }
+    }
+}
+
+@Composable
+private fun WalkmanToolbarFace(icon: Painter, checked: Boolean, accent: Color) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clip(RoundedCornerShape(7.dp))
+            .drawBehind {
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        listOf(Color(0xFFF1F2F2), Color(0xFFADB3B6), Color(0xFF686F73), Color(0xFFD9DCDE))
+                    ),
+                    cornerRadius = CornerRadius(7.dp.toPx())
+                )
+                drawRoundRect(
+                    color = if (checked) accent else Color(0xFF252A2D),
+                    topLeft = Offset(1.dp.toPx(), 1.dp.toPx()),
+                    size = Size(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()),
+                    cornerRadius = CornerRadius(7.dp.toPx()),
+                    style = Stroke(width = if (checked) 2.dp.toPx() else 1.dp.toPx())
+                )
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.72f),
+                    topLeft = Offset(2.dp.toPx(), 2.dp.toPx()),
+                    size = Size(size.width - 4.dp.toPx(), size.height - 4.dp.toPx()),
+                    cornerRadius = CornerRadius(6.dp.toPx()),
+                    style = Stroke(width = 0.8.dp.toPx())
+                )
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(painter = icon, contentDescription = null, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -279,7 +334,8 @@ private fun ToolbarMenuButton(
     shapes: ToggleButtonShapes,
     containerColor: Color,
     contentColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    walkmanStyle: Boolean = false
 ) {
     var isMenuOpen by remember { mutableStateOf(false) }
     val activeAction = actions.firstOrNull { it.checked }
@@ -295,6 +351,7 @@ private fun ToolbarMenuButton(
             contentColor = contentColor,
             checkedContainerColor = activeAction?.checkedContainerColor ?: containerColor,
             checkedContentColor = activeAction?.checkedContentColor ?: contentColor,
+            walkmanStyle = walkmanStyle,
             onClick = { isMenuOpen = true },
             modifier = Modifier.fillMaxSize()
         )
@@ -362,6 +419,9 @@ internal fun computeToolbarLayout(
 private val ToolbarHeight = 52.dp
 private val ToolbarMinItemWidth = 48.dp
 private val ToolbarMaxItemWidth = 72.dp
+private val WalkmanToolbarHeight = 38.dp
+private val WalkmanToolbarMinItemWidth = 38.dp
+private val WalkmanToolbarMaxItemWidth = 64.dp
 
 /** Gives a menu, pane or sheet of the player the colours of the playing album. */
 @Composable
