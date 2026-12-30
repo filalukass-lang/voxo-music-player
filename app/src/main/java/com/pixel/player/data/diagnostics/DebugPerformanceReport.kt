@@ -111,6 +111,7 @@ data class DebugPerformanceReport(
         kv("AudioTrack initializations", playback.audioTrackInitializationCount.toString())
         kv("Audio underruns", playback.audioUnderrunCount.toString())
         kv("Audio sink errors", playback.audioSinkErrorCount.toString())
+        kv("Audio codec errors", playback.audioCodecErrorCount.toString())
         kv("Crossfade", if (playback.crossfadeEnabled) "on (${playback.crossfadeDurationMs} ms)" else "off")
         kv("Equalizer", playback.equalizerEnabled.toString())
         kv("ReplayGain", if (playback.replayGainEnabled) "on (${if (playback.replayGainAlbumMode) "album" else "track"})" else "off")
@@ -300,7 +301,8 @@ data class PlaybackSection(
     val outputTunneling: Boolean? = null,
     val audioTrackInitializationCount: Long = 0L,
     val audioUnderrunCount: Long = 0L,
-    val audioSinkErrorCount: Long = 0L
+    val audioSinkErrorCount: Long = 0L,
+    val audioCodecErrorCount: Long = 0L
 )
 
 @Serializable
