@@ -180,11 +180,6 @@ class EqualizerAudioSink(
         super.handleDiscontinuity()
     }
 
-    override fun playToEndOfStream() {
-        if (sampleRateCapActive) sampleRateCap.queueEndOfStream()
-        super.playToEndOfStream()
-    }
-
     override fun flush() {
         super.flush()
         if (sampleRateCapActive) sampleRateCap.flush()
