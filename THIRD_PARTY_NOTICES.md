@@ -32,11 +32,12 @@ All bundled data assets are read only on the device. The app makes no network re
 
 | Artifact | APK native library | Upstream/source | License evidence |
 | --- | --- | --- | --- |
-| `org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1` | `libffmpegJNI.so` | `https://github.com/jellyfin/jellyfin-androidx-media` | Maven POM declares GPL-3.0 |
+| `io.put:media3-ffmpeg-decoder:1.11.2+1` Java/JNI wrapper | `libffmpegJNI.so` | put.io · `https://github.com/putdotio/media3-ffmpeg-decoder` | Apache-2.0 |
+| FFmpeg native libraries bundled by the same AAR | `libffmpegJNI.so` | FFmpeg developers · matching source archive: `https://repo1.maven.org/maven2/io/put/media3-ffmpeg-decoder/1.11.2+1/media3-ffmpeg-decoder-1.11.2+1-ffmpeg-source.tar.xz` | LGPL-2.1-or-later |
 | `io.github.kyant0:taglib:1.0.6` | `libtaglib.so` | `https://github.com/Kyant0/taglib` | Maven POM declares Apache-2.0 |
 | `androidx.graphics:graphics-shapes:1.1.0` | `libandroidx.graphics.path.so` | `https://android.googlesource.com/platform/frameworks/support` | Google Maven POM declares Apache-2.0 |
 
-The Jellyfin FFmpeg decoder bundled in the APK is GPL-3.0, consistent with the PixelPlayer source license (GPL-3.0).
+The Media3-matched FFmpeg AAR includes an Apache-2.0 Java/JNI wrapper and LGPL-2.1-or-later FFmpeg libraries. Its notice, LGPL text, exact FFmpeg build configuration and native-library notices are included in the AAR under `META-INF/media3-ffmpeg-decoder/`. The matching FFmpeg source archive is published beside the AAR on Maven Central. The app also bundles the Apache-2.0 and LGPL-2.1 license texts in its Licenses & attribution screen.
 
 ## JitPack Artifacts
 
