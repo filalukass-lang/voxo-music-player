@@ -31,6 +31,24 @@ import com.pixel.player.presentation.components.LocalMaterialTheme
 
 private const val WALKMAN_COVER_SQUARE_MS = 450
 
+/** Fine horizontal grain catches light like brushed aluminium without becoming a flat gradient. */
+private fun DrawScope.drawWalkmanBrushedGrain(alpha: Float = 0.075f) {
+    val step = 2.dp.toPx().coerceAtLeast(1f)
+    var y = 1.dp.toPx()
+    var index = 0
+    while (y < size.height - 1.dp.toPx()) {
+        drawLine(
+            color = if (index % 3 == 0) Color.White.copy(alpha = alpha)
+            else Color(0xFF252A2D).copy(alpha = alpha * 0.48f),
+            start = Offset(2.dp.toPx(), y),
+            end = Offset(size.width - 2.dp.toPx(), y),
+            strokeWidth = 0.55.dp.toPx()
+        )
+        y += step
+        index++
+    }
+}
+
 /**
  * A dedicated layout for the Walkman. It does not borrow Expressive's measurement algorithm:
  * the four original player slots are measured into the fixed physical zones of the reference
@@ -115,8 +133,10 @@ internal fun WalkmanPlayerContent(
         // with Expressive. The transport zone owns its height so it cannot push the other
         // panels off the screen when its contents animate.
         val metadataHeight = 42.dp.roundToPx()
-        val progressHeight = 90.dp.roundToPx()
-        val controlsHeight = 180.dp.roundToPx()
+        // The reference has a slim transport-information strip, not a second large card.
+        // Keep enough room for the 40 dp audio-quality touch target and the seek controls.
+        val progressHeight = 52.dp.roundToPx()
+        val controlsHeight = 193.dp.roundToPx()
         val fixedBelowCover = metadataHeight + progressHeight + controlsHeight +
             sectionGap * 2 + bottomGap
         val coverAvailable = (
@@ -124,8 +144,10 @@ internal fun WalkmanPlayerContent(
         ).coerceAtLeast(0)
 
         val wideCoverWidth = contentWidth
+        // The non-square option is deliberately a little taller than it is wide, matching
+        // the recessed portrait window in the physical Walkman reference.
         val wideCoverHeight = minOf(
-            (wideCoverWidth * 1.03f).toInt(),
+            (wideCoverWidth * 1.08f).toInt(),
             coverAvailable
         )
         val squareSide = minOf(
@@ -263,12 +285,53 @@ internal fun Modifier.walkmanDeviceBackdrop(
 }
 
 /** Narrow brushed trim along the source/output header, leaving its text and taps native. */
-internal fun Modifier.walkmanTopBarFrame(accent: Color): Modifier = drawWithCache {
+internal fun Modifier.walkmanTopBarFrame(
+    accent: Color,
+    statusBarHeightPx: Float
+): Modifier = drawWithCache {
     val lowerLip = Brush.verticalGradient(
         listOf(Color.Transparent, Color(0xFF303437).copy(alpha = 0.60f), Color(0xFFE0E2E3).copy(alpha = 0.72f))
     )
+    val statusSteel = Brush.verticalGradient(
+        listOf(Color(0xFFF0F1F1), Color(0xFF9BA1A4), Color(0xFFDDE0E1), Color(0xFF777E82))
+    )
     onDrawBehind {
         drawRect(accent.copy(alpha = 0.96f))
+        // The system status indicators sit over a real recessed glass window, as in the
+        // reference hardware. Keep this plate inside the top app bar's inset area.
+        val statusHeight = (if (statusBarHeightPx > 0f) statusBarHeightPx else 24.dp.toPx()) + 7.dp.toPx()
+        val side = 12.dp.toPx()
+        drawRoundRect(
+            color = Color(0xFF202427),
+            topLeft = Offset(side - 2.dp.toPx(), 1.dp.toPx()),
+            size = Size((size.width - side * 2 + 4.dp.toPx()).coerceAtLeast(0f), statusHeight),
+            cornerRadius = CornerRadius(10.dp.toPx())
+        )
+        drawRoundRect(
+            brush = statusSteel,
+            topLeft = Offset(side, 2.dp.toPx()),
+            size = Size((size.width - side * 2).coerceAtLeast(0f), (statusHeight - 2.dp.toPx()).coerceAtLeast(0f)),
+            cornerRadius = CornerRadius(8.dp.toPx())
+        )
+        drawRoundRect(
+            color = Color(0xFF24292C),
+            topLeft = Offset(side + 5.dp.toPx(), 6.dp.toPx()),
+            size = Size(
+                (size.width - side * 2 - 10.dp.toPx()).coerceAtLeast(0f),
+                (statusHeight - 10.dp.toPx()).coerceAtLeast(0f)
+            ),
+            cornerRadius = CornerRadius(5.dp.toPx())
+        )
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.34f),
+            topLeft = Offset(side + 7.dp.toPx(), 8.dp.toPx()),
+            size = Size(
+                (size.width - side * 2 - 14.dp.toPx()).coerceAtLeast(0f),
+                (statusHeight - 14.dp.toPx()).coerceAtLeast(0f)
+            ),
+            cornerRadius = CornerRadius(3.dp.toPx()),
+            style = Stroke(width = 0.7.dp.toPx())
+        )
         drawRect(
             brush = lowerLip,
             topLeft = Offset(0f, size.height - 2.dp.toPx()),
@@ -401,6 +464,7 @@ private fun Modifier.walkmanProgressPlate(): Modifier = drawWithCache {
     )
     onDrawBehind {
         drawRoundRect(brush = steel, cornerRadius = CornerRadius(10.dp.toPx()))
+        drawWalkmanBrushedGrain(0.055f)
         drawRoundRect(
             color = Color(0xFF24292C),
             topLeft = Offset(1.dp.toPx(), 1.dp.toPx()),
@@ -431,6 +495,7 @@ private fun Modifier.walkmanControlPlate(): Modifier = drawWithCache {
     )
     onDrawBehind {
         drawRoundRect(brush = steel, cornerRadius = CornerRadius(15.dp.toPx()))
+        drawWalkmanBrushedGrain(0.065f)
         drawRoundRect(
             color = Color(0xFF202427),
             topLeft = Offset(2.dp.toPx(), 2.dp.toPx()),

@@ -948,7 +948,7 @@ fun FullPlayerContent(
                        )
             ) {
                 TopAppBar(
-                    modifier = if (isWalkman) Modifier.walkmanTopBarFrame(playerBackground) else Modifier,
+                    modifier = if (isWalkman) Modifier.walkmanTopBarFrame(playerBackground, statusBarHeightPx) else Modifier,
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = Color.Transparent,
                         titleContentColor = topBarContentColor,
@@ -2474,14 +2474,14 @@ private fun PlayerProgressBarSection(
         applyPlaceholderDelayOnClose = loadingTweaks?.applyPlaceholdersOnClose ?: true,
         switchOnDragRelease = loadingTweaks?.switchOnDragRelease ?: false,
         isSheetDragGestureActive = isSheetDragGestureActive,
-        sharedBoundsModifier = Modifier.fillMaxWidth().heightIn(min = if (walkmanStyle) 66.dp else 70.dp),
+        sharedBoundsModifier = Modifier.fillMaxWidth().heightIn(min = if (walkmanStyle) 46.dp else 70.dp),
         expansionFractionProvider = expansionFractionProvider,
         isExpandedOverride = currentSheetState == PlayerSheetState.EXPANDED,
         delayAppearThreshold = (loadingTweaks?.contentAppearThresholdPercent ?: 0) / 100f,
         delayCloseThreshold = 1f - ((loadingTweaks?.contentCloseThresholdPercent ?: 0) / 100f),
         placeholder = {
              if (loadingTweaks?.transparentPlaceholders == true) {
-                 Box(Modifier.fillMaxWidth().heightIn(min = if (walkmanStyle) 66.dp else 70.dp))
+                 Box(Modifier.fillMaxWidth().heightIn(min = if (walkmanStyle) 46.dp else 70.dp))
              } else {
                  ProgressPlaceholder(
                      color = placeholderColor,
@@ -2494,7 +2494,7 @@ private fun PlayerProgressBarSection(
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .heightIn(min = if (walkmanStyle) 66.dp else 70.dp)
+                .heightIn(min = if (walkmanStyle) 46.dp else 70.dp)
         ) {
             Box(
                 modifier = Modifier

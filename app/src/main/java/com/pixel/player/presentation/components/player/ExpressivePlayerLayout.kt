@@ -394,13 +394,13 @@ internal fun PlayerFavoriteButton(
             checkedContentColor = if (walkmanStyle) Color(0xFF332629) else colors.tertiary.content
         ),
         modifier = Modifier
-            .padding(start = 12.dp)
-            .size(if (walkmanStyle) 36.dp else 56.dp)
+            .padding(start = if (walkmanStyle) 5.dp else 12.dp)
+            .size(if (walkmanStyle) 30.dp else 56.dp)
             .then(
                 if (walkmanStyle) {
                     Modifier.walkmanMetalButton(
                         shape = CircleShape,
-                        cornerRadius = 18.dp,
+                        cornerRadius = 15.dp,
                         accent = scheme.primary,
                         active = isFavorite
                     )
@@ -414,7 +414,7 @@ internal fun PlayerFavoriteButton(
                 PlayerToolbarButton.FAVORITE.icon()
             },
             contentDescription = stringResource(PlayerToolbarButton.FAVORITE.labelRes),
-            modifier = Modifier.size(if (walkmanStyle) 20.dp else 28.dp)
+            modifier = Modifier.size(if (walkmanStyle) 17.dp else 28.dp)
         )
     }
 }
