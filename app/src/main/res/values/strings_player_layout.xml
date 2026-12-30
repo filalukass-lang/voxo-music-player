@@ -4,7 +4,8 @@
     <string name="player_layout_subtitle">How the full-screen player is arranged</string>
     <string name="player_layout_default">Default</string>
     <string name="player_layout_expressive">Expressive</string>
-    <string name="player_layout_note">Expressive is used on phones held upright. Wide and very short windows keep the default layout.</string>
+    <string name="player_layout_walkman">Walkman</string>
+    <string name="player_layout_note">Expressive and Walkman are available on upright phones. Wide and very short windows use the default layout.</string>
     <string name="player_layout_square_cover_title">Square cover</string>
     <string name="player_layout_square_cover_subtitle">Show the cover inset with rounded corners instead of edge to edge</string>
 </resources>

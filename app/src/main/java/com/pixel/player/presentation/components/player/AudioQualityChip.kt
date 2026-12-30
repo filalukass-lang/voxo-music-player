@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.HighQuality
 import androidx.compose.material3.Icon
@@ -95,6 +96,7 @@ internal fun AudioQualityChip(
     contentColor: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    walkmanStyle: Boolean = false
 ) {
     val transition = updateTransition(quality, label = "audioQualityChip")
     transition.AnimatedVisibility(
@@ -107,7 +109,7 @@ internal fun AudioQualityChip(
         val shown = transition.targetState ?: transition.currentState ?: return@AnimatedVisibility
         val description = stringResource(R.string.player_audio_quality_chip_cd, shown.chipLabel().orEmpty())
         val interactionSource = remember { MutableInteractionSource() }
-        val chipContentColor = contentColor.copy(alpha = 0.96f)
+        val chipContentColor = if (walkmanStyle) Color.White else contentColor.copy(alpha = 0.96f)
         Box(
             modifier = Modifier
                 .heightIn(min = AudioQualityChipTouchHeight)
@@ -119,12 +121,12 @@ internal fun AudioQualityChip(
                     onClick = onClick
                 )
                 .clearAndSetSemantics { contentDescription = description },
-            contentAlignment = Alignment.TopCenter
+            contentAlignment = if (walkmanStyle) Alignment.Center else Alignment.TopCenter
         ) {
             Row(
                 modifier = Modifier
-                    .clip(CircleShape)
-                    .background(contentColor.copy(alpha = 0.14f))
+                    .clip(if (walkmanStyle) RoundedCornerShape(4.dp) else CircleShape)
+                    .background(if (walkmanStyle) WalkmanInk else contentColor.copy(alpha = 0.14f))
                     .indication(interactionSource, ripple())
                     .padding(horizontal = 10.dp, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically

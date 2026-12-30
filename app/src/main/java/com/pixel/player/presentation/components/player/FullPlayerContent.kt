@@ -187,6 +187,7 @@ import kotlinx.coroutines.launch
 import timber.log.Timber
 import kotlin.math.roundToLong
 import com.pixel.player.presentation.components.player.seekbar.PlayerSeekbar
+import com.pixel.player.presentation.components.player.seekbar.WalkmanSeekbar
 import com.pixel.player.presentation.components.player.seekbar.rememberSeekbarScrub
 import com.pixel.player.presentation.components.ToggleSegmentButton
 import com.pixel.player.presentation.components.WavySliderExpressive
@@ -448,18 +449,29 @@ fun FullPlayerContent(
 
     val playerLayoutViewModel: PlayerLayoutViewModel = hiltViewModel()
     val playerLayout by playerLayoutViewModel.preferences.collectAsStateWithLifecycle()
-    val isExpressive = playerLayout?.layout == PlayerLayout.EXPRESSIVE &&
-        fitsExpressivePlayer(LocalWindowInfo.current.containerDpSize, LocalDensity.current.fontScale)
+    val fitsPortraitPlayer = fitsExpressivePlayer(
+        LocalWindowInfo.current.containerDpSize,
+        LocalDensity.current.fontScale
+    )
+    val isExpressive = playerLayout?.layout == PlayerLayout.EXPRESSIVE && fitsPortraitPlayer
+    val isWalkman = playerLayout?.layout == PlayerLayout.WALKMAN && fitsPortraitPlayer
     val isSquareCover = playerLayout?.squareCover == true
-    // The top bar is on a darkened part of the cover then, whatever the theme.
     val isCoverUnderTopBar = isExpressive && !isSquareCover
-    val topBarContentColor = if (isCoverUnderTopBar) Color.White else playerOnBaseColor
-    val topBarSecondaryColor = if (isCoverUnderTopBar) {
-        Color.White.copy(alpha = SecondaryOnPrimaryContainerAlpha)
-    } else {
-        playerSecondaryColor
+    val topBarContentColor = when {
+        isWalkman -> WalkmanInk
+        isCoverUnderTopBar -> Color.White
+        else -> playerOnBaseColor
     }
-    val topBarButtonColor = playerOnAccentColor.copy(alpha = if (isCoverUnderTopBar) 0.9f else 0.7f)
+    val topBarSecondaryColor = when {
+        isWalkman -> WalkmanInk.copy(alpha = 0.78f)
+        isCoverUnderTopBar -> Color.White.copy(alpha = SecondaryOnPrimaryContainerAlpha)
+        else -> playerSecondaryColor
+    }
+    val topBarButtonColor = if (isWalkman) {
+        Color.Transparent
+    } else {
+        playerOnAccentColor.copy(alpha = if (isCoverUnderTopBar) 0.9f else 0.7f)
+    }
     LightStatusBarIcons(active = isCoverUnderTopBar && allowRealtimeUpdates && !showLyricsSheet)
 
     val onLyricsClick = {
@@ -742,7 +754,8 @@ fun FullPlayerContent(
             playerOnBaseColor = playerOnBaseColor,
             allowRealtimeUpdates = allowMotion,
             isSheetDragGestureActive = isSheetDragGestureActive,
-            loadingTweaks = loadingTweaks
+            loadingTweaks = loadingTweaks,
+            walkmanStyle = isWalkman
         )
     }
 
@@ -788,7 +801,8 @@ fun FullPlayerContent(
             },
             onAddToPlaylistClick = { showAddToPlaylistSheet = true },
             isLiveStation = RadioStationMedia.isStation(song.id),
-            isExpressive = isExpressive
+            isExpressive = isExpressive || isWalkman,
+            walkmanStyle = isWalkman
         )
     }
 
@@ -796,8 +810,8 @@ fun FullPlayerContent(
         FullPlayerSongMetadataSection(
             isLarge = isExpressive,
             // A live station cannot be a favorite of the library.
-            trailingContent = if (isExpressive && !RadioStationMedia.isStation(song.id)) {
-                { PlayerFavoriteButton(isFavoriteProvider = isFavoriteProvider, onToggle = onFavoriteToggle) }
+            trailingContent = if ((isExpressive || isWalkman) && !RadioStationMedia.isStation(song.id)) {
+                { PlayerFavoriteButton(isFavoriteProvider = isFavoriteProvider, onToggle = onFavoriteToggle, walkmanStyle = isWalkman) }
             } else {
                 null
             },
@@ -810,14 +824,15 @@ fun FullPlayerContent(
             currentSheetState = currentSheetState,
             placeholderColor = placeholderColor,
             placeholderOnColor = placeholderOnColor,
-            playerOnBaseColor = playerOnBaseColor,
-            playerSecondaryColor = playerSecondaryColor,
+            playerOnBaseColor = if (isWalkman) WalkmanInk else playerOnBaseColor,
+            playerSecondaryColor = if (isWalkman) WalkmanInk.copy(alpha = 0.78f) else playerSecondaryColor,
             playerViewModel = playerViewModel,
             gradientEdgeColor = LocalMaterialTheme.current.primaryContainer,
             chipColor = playerOnAccentColor.copy(alpha = 0.8f),
             chipContentColor = playerAccentColor,
             onArtistClick = onSongMetadataArtistClick,
-            isPlayingProvider = isTitleScrollingProvider
+            isPlayingProvider = isTitleScrollingProvider,
+            walkmanStyle = isWalkman
         )
     }
 
@@ -960,14 +975,14 @@ fun FullPlayerContent(
                                 modifier = Modifier
                                     .size(42.dp)
                                     .clip(CircleShape)
-                                    .background(topBarButtonColor)
+                                    .background(if (isWalkman) Color.Transparent else topBarButtonColor)
                                     .clickable(onClick = onCollapse),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.rounded_keyboard_arrow_down_24),
                                     contentDescription = stringResource(R.string.presentation_batch_g_player_cd_collapse),
-                                    tint = playerAccentColor
+                                    tint = if (isWalkman) Color.Transparent else playerAccentColor
                                 )
                             }
                         }
@@ -983,6 +998,7 @@ fun FullPlayerContent(
                         ) {
                             OutputDeviceChip(
                                 watching = currentSheetState == PlayerSheetState.EXPANDED && allowRealtimeUpdates,
+                                walkmanStyle = isWalkman,
                                 containerColor = topBarButtonColor,
                                 contentColor = playerAccentColor,
                                 onClick = { showAudioOutputSheet = true },
@@ -1000,7 +1016,7 @@ fun FullPlayerContent(
                                     modifier = Modifier
                                         .size(actionSize)
                                         .clip(CircleShape)
-                                        .background(topBarButtonColor)
+                                        .background(if (isWalkman) Color.Transparent else topBarButtonColor)
                                         .clickable {
                                             val positionMs = currentPositionProvider()
                                             bookmarkDraft = BookmarkDraft.of(
@@ -1018,7 +1034,7 @@ fun FullPlayerContent(
                                     Icon(
                                         imageVector = Icons.Rounded.Bookmark,
                                         contentDescription = stringResource(R.string.audio_bookmarks_cd_add),
-                                        tint = playerAccentColor
+                                        tint = if (isWalkman) WalkmanInk else playerAccentColor
                                     )
                                 }
                             }
@@ -1119,6 +1135,13 @@ fun FullPlayerContent(
                     songMetadataSection = landscapeSongMetadataSection,
                     playerProgressSection = playerProgressSection,
                     controlsSection = controlsSection
+                )
+            } else if (isWalkman) {
+                WalkmanPlayerContent(
+                    cover = { modifier -> albumCoverSection(modifier, null) },
+                    songMetadata = portraitSongMetadataSection,
+                    playerProgress = playerProgressSection,
+                    controls = controlsSection
                 )
             } else if (isExpressive) {
                 ExpressivePlayerContent(
@@ -1470,10 +1493,15 @@ private fun FullPlayerControlsSection(
     onAddToPlaylistClick: () -> Unit,
     isLiveStation: Boolean,
     /** Larger transport buttons, and no favorite button in the toolbar: it is beside the title. */
-    isExpressive: Boolean
+    isExpressive: Boolean,
+    walkmanStyle: Boolean = false
 ) {
-    val transportHeight = if (isExpressive) ExpressiveTransportHeight else 80.dp
-    val sectionHeight = transportHeight + 102.dp
+    val transportHeight = when {
+        walkmanStyle -> 102.dp
+        isExpressive -> ExpressiveTransportHeight
+        else -> 80.dp
+    }
+    val sectionHeight = transportHeight + if (walkmanStyle) 66.dp else 102.dp
     val pressAnimationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
     val shouldDelay = loadingTweaks.delayAll || loadingTweaks.delayControls
 
@@ -1508,23 +1536,24 @@ private fun FullPlayerControlsSection(
                 onPlayPause = onPlayPause,
                 onNext = onNext,
                 height = transportHeight,
-                playPauseWeight = if (isExpressive) EXPRESSIVE_PLAY_PAUSE_WEIGHT else 1.25f,
+                playPauseWeight = if (walkmanStyle) 2.05f else if (isExpressive) EXPRESSIVE_PLAY_PAUSE_WEIGHT else 1.25f,
                 playPauseIconSize = if (isExpressive) 44.dp else 36.dp,
                 pressAnimationSpec = pressAnimationSpec,
                 releaseDelay = 220L,
                 playPauseShapeStyle = playPauseShapeStyle,
                 spinAllowed = spinAllowed,
                 colorOtherButtons = transportSkipColors.container,
-                colorPlayPause = transportPlayPauseColors.container,
-                tintPlayPauseIcon = transportPlayPauseColors.content,
-                tintOtherIcons = transportSkipColors.content,
-                colorPreviousButton = transportSkipColors.container,
-                colorNextButton = transportSkipColors.container,
-                tintPreviousIcon = transportSkipColors.content,
-                tintNextIcon = transportSkipColors.content
+                colorPlayPause = if (walkmanStyle) Color.Transparent else transportPlayPauseColors.container,
+                tintPlayPauseIcon = if (walkmanStyle) WalkmanInk else transportPlayPauseColors.content,
+                tintOtherIcons = if (walkmanStyle) Color.Transparent else transportSkipColors.content,
+                colorPreviousButton = if (walkmanStyle) Color.Transparent else transportSkipColors.container,
+                colorNextButton = if (walkmanStyle) Color.Transparent else transportSkipColors.container,
+                tintPreviousIcon = if (walkmanStyle) Color.Transparent else transportSkipColors.content,
+                tintNextIcon = if (walkmanStyle) Color.Transparent else transportSkipColors.content,
+                walkmanStyle = walkmanStyle
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            Spacer(modifier = Modifier.height(if (walkmanStyle) 8.dp else 14.dp))
 
             val scheme = LocalMaterialTheme.current
             val colors = remember(scheme) { PlayerToolbarColors(scheme) }
@@ -1644,7 +1673,8 @@ private fun FullPlayerControlsSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 4.dp)
-                    .padding(bottom = 6.dp)
+                    .padding(bottom = 6.dp),
+                walkmanStyle = walkmanStyle
             )
         }
     }
@@ -1670,7 +1700,8 @@ private fun FullPlayerProgressSection(
     playerOnBaseColor: Color,
     allowRealtimeUpdates: Boolean,
     isSheetDragGestureActive: Boolean,
-    loadingTweaks: FullPlayerLoadingTweaks
+    loadingTweaks: FullPlayerLoadingTweaks,
+    walkmanStyle: Boolean = false
 ) {
     // A live station has no timeline to seek in.
     if (RadioStationMedia.isStation(song.id)) {
@@ -1705,12 +1736,13 @@ private fun FullPlayerProgressSection(
         isPlayingProvider = isPlayingProvider,
         currentSheetState = currentSheetState,
         activeTrackColor = progressActiveColor,
-        inactiveTrackColor = playerOnBaseColor.copy(alpha = 0.2f),
-        thumbColor = progressActiveColor,
-        timeTextColor = playerOnBaseColor,
+        inactiveTrackColor = if (walkmanStyle) Color(0xFF353B3F).copy(alpha = 0.42f) else playerOnBaseColor.copy(alpha = 0.2f),
+        thumbColor = if (walkmanStyle) WalkmanInk else progressActiveColor,
+        timeTextColor = if (walkmanStyle) WalkmanInk else playerOnBaseColor,
         allowRealtimeUpdates = allowRealtimeUpdates,
         isSheetDragGestureActive = isSheetDragGestureActive,
-        loadingTweaks = loadingTweaks
+        loadingTweaks = loadingTweaks,
+        walkmanStyle = walkmanStyle
     )
 }
 
@@ -1781,6 +1813,7 @@ private fun FullPlayerSongMetadataSection(
     onArtistClick: () -> Unit,
     isPlayingProvider: () -> Boolean = { true },
     isLarge: Boolean = false,
+    walkmanStyle: Boolean = false,
     trailingContent: (@Composable () -> Unit)? = null
 ) {
     val shouldDelay = loadingTweaks.delayAll || loadingTweaks.delaySongMetadata
@@ -1792,14 +1825,14 @@ private fun FullPlayerSongMetadataSection(
         applyPlaceholderDelayOnClose = loadingTweaks.applyPlaceholdersOnClose,
         switchOnDragRelease = loadingTweaks.switchOnDragRelease,
         isSheetDragGestureActive = isSheetDragGestureActive,
-        sharedBoundsModifier = Modifier.fillMaxWidth().heightIn(min = 70.dp),
+        sharedBoundsModifier = Modifier.fillMaxWidth().heightIn(min = if (walkmanStyle) 36.dp else 70.dp),
         expansionFractionProvider = expansionFractionProvider,
         isExpandedOverride = currentSheetState == PlayerSheetState.EXPANDED,
         delayAppearThreshold = loadingTweaks.contentAppearThresholdPercent / 100f,
         delayCloseThreshold = 1f - (loadingTweaks.contentCloseThresholdPercent / 100f),
         placeholder = {
             if (loadingTweaks.transparentPlaceholders) {
-                Box(Modifier.fillMaxWidth().height(70.dp))
+                Box(Modifier.fillMaxWidth().height(if (walkmanStyle) 36.dp else 70.dp))
             } else {
                 MetadataPlaceholder(
                     expansionFractionProvider = expansionFractionProvider,
@@ -1824,6 +1857,7 @@ private fun FullPlayerSongMetadataSection(
             onClickArtist = onArtistClick,
             isPlayingProvider = isPlayingProvider,
             isLarge = isLarge,
+            walkmanStyle = walkmanStyle,
             trailingContent = trailingContent
         )
     }
@@ -2184,12 +2218,13 @@ private fun SongMetadataDisplaySection(
     modifier: Modifier = Modifier,
     isPlayingProvider: () -> Boolean = { true },
     isLarge: Boolean = false,
+    walkmanStyle: Boolean = false,
     trailingContent: (@Composable () -> Unit)? = null
 ) {
     Row(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 70.dp),
+            .heightIn(min = if (walkmanStyle) 36.dp else 70.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         song?.let { currentSong ->
@@ -2210,7 +2245,8 @@ private fun SongMetadataDisplaySection(
                     .weight(1f)
                     .align(Alignment.CenterVertically),
                 isPlayingProvider = isPlayingProvider,
-                isLarge = isLarge
+                isLarge = isLarge,
+                walkmanStyle = walkmanStyle
             )
         }
         
@@ -2299,7 +2335,8 @@ private fun PlayerProgressBarSection(
     allowRealtimeUpdates: Boolean = true,
     isSheetDragGestureActive: Boolean = false,
     loadingTweaks: FullPlayerLoadingTweaks? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    walkmanStyle: Boolean = false
 ) {
     val progressSectionHorizontalInset = 0.dp
     val isVisible by remember(expansionFractionProvider) {
@@ -2363,14 +2400,14 @@ private fun PlayerProgressBarSection(
         applyPlaceholderDelayOnClose = loadingTweaks?.applyPlaceholdersOnClose ?: true,
         switchOnDragRelease = loadingTweaks?.switchOnDragRelease ?: false,
         isSheetDragGestureActive = isSheetDragGestureActive,
-        sharedBoundsModifier = Modifier.fillMaxWidth().heightIn(min = 70.dp),
+        sharedBoundsModifier = Modifier.fillMaxWidth().heightIn(min = if (walkmanStyle) 48.dp else 70.dp),
         expansionFractionProvider = expansionFractionProvider,
         isExpandedOverride = currentSheetState == PlayerSheetState.EXPANDED,
         delayAppearThreshold = (loadingTweaks?.contentAppearThresholdPercent ?: 0) / 100f,
         delayCloseThreshold = 1f - ((loadingTweaks?.contentCloseThresholdPercent ?: 0) / 100f),
         placeholder = {
-             if (loadingTweaks?.transparentPlaceholders == true) {
-                 Box(Modifier.fillMaxWidth().heightIn(min = 70.dp))
+             if (walkmanStyle || loadingTweaks?.transparentPlaceholders == true) {
+                 Box(Modifier.fillMaxWidth().heightIn(min = if (walkmanStyle) 48.dp else 70.dp))
              } else {
                  ProgressPlaceholder(
                      color = placeholderColor,
@@ -2380,49 +2417,105 @@ private fun PlayerProgressBarSection(
              }
         }
     ) {
-        Column(
-            modifier = modifier
-                .fillMaxWidth()
-                .heightIn(min = 70.dp)
-        ) {
+        if (walkmanStyle) {
             Box(
-                modifier = Modifier
+                modifier = modifier
                     .fillMaxWidth()
-                    .pointerInput(Unit) {
-                        detectVerticalDragGestures(onVerticalDrag = { _, _ -> })
-                    }
-                    .abLoopMarkers(abLoopMarkers, songId, displayDurationValue, timeTextColor)
+                    .height(48.dp)
             ) {
-                EfficientSlider(
-                    valueState = animatedProgressState,
-                    onValueChange = scrub::drag,
-                    onValueCommit = { finalValue ->
-                        if (scrub.release(finalValue)) onSeek((finalValue * durationForCalc).roundToLong())
-                    },
-                    onValueCancel = scrub::cancel,
-                    thumbColor = thumbColor,
-                    activeTrackColor = activeTrackColor,
-                    inactiveTrackColor = inactiveTrackColor,
-                    isPlaying = shouldAnimateWavyProgress,
-                    isVisible = isVisible,
-                    trackEdgePadding = progressSectionHorizontalInset
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .pointerInput(Unit) {
+                            detectVerticalDragGestures(onVerticalDrag = { _, _ -> })
+                        }
+                        .abLoopMarkers(abLoopMarkers, songId, displayDurationValue, timeTextColor)
+                ) {
+                    EfficientSlider(
+                        valueState = animatedProgressState,
+                        onValueChange = scrub::drag,
+                        onValueCommit = { finalValue ->
+                            if (scrub.release(finalValue)) onSeek((finalValue * durationForCalc).roundToLong())
+                        },
+                        onValueCancel = scrub::cancel,
+                        thumbColor = thumbColor,
+                        activeTrackColor = activeTrackColor,
+                        inactiveTrackColor = inactiveTrackColor,
+                        isPlaying = false,
+                        isVisible = isVisible,
+                        trackEdgePadding = progressSectionHorizontalInset,
+                        walkmanStyle = true
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .align(Alignment.Center)
+                        .abLoopLongPress(abLoopController)
+                ) {
+                    EfficientTimeLabels(
+                        positionState = effectivePositionState,
+                        duration = displayDurationValue,
+                        isVisible = isVisible,
+                        textColor = timeTextColor,
+                        audioQuality = shownAudioQuality,
+                        onAudioQualityClick = onAudioInfoClick,
+                        showRemainingTime = showRemainingTime,
+                        onShowRemainingTimeChange = onShowRemainingTimeChange,
+                        onLongClick = abLoopController::cycle,
+                        reserveChipTouchArea = showPlayerFileInfo,
+                        horizontalTrackInset = progressSectionHorizontalInset,
+                        walkmanStyle = true
+                    )
+                }
             }
+        } else {
+            Column(
+                modifier = modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 70.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pointerInput(Unit) {
+                            detectVerticalDragGestures(onVerticalDrag = { _, _ -> })
+                        }
+                        .abLoopMarkers(abLoopMarkers, songId, displayDurationValue, timeTextColor)
+                ) {
+                    EfficientSlider(
+                        valueState = animatedProgressState,
+                        onValueChange = scrub::drag,
+                        onValueCommit = { finalValue ->
+                            if (scrub.release(finalValue)) onSeek((finalValue * durationForCalc).roundToLong())
+                        },
+                        onValueCancel = scrub::cancel,
+                        thumbColor = thumbColor,
+                        activeTrackColor = activeTrackColor,
+                        inactiveTrackColor = inactiveTrackColor,
+                        isPlaying = shouldAnimateWavyProgress,
+                        isVisible = isVisible,
+                        trackEdgePadding = progressSectionHorizontalInset
+                    )
+                }
 
-            Box(modifier = Modifier.abLoopLongPress(abLoopController)) {
-                EfficientTimeLabels(
-                    positionState = effectivePositionState,
-                    duration = displayDurationValue,
-                    isVisible = isVisible,
-                    textColor = timeTextColor,
-                    audioQuality = shownAudioQuality,
-                    onAudioQualityClick = onAudioInfoClick,
-                    showRemainingTime = showRemainingTime,
-                    onShowRemainingTimeChange = onShowRemainingTimeChange,
-                    onLongClick = abLoopController::cycle,
-                    reserveChipTouchArea = showAudioFileInfo,
-                    horizontalTrackInset = progressSectionHorizontalInset
-                )
+                Box(modifier = Modifier.abLoopLongPress(abLoopController)) {
+                    EfficientTimeLabels(
+                        positionState = effectivePositionState,
+                        duration = displayDurationValue,
+                        isVisible = isVisible,
+                        textColor = timeTextColor,
+                        audioQuality = shownAudioQuality,
+                        onAudioQualityClick = onAudioInfoClick,
+                        showRemainingTime = showRemainingTime,
+                        onShowRemainingTimeChange = onShowRemainingTimeChange,
+                        onLongClick = abLoopController::cycle,
+                        reserveChipTouchArea = showPlayerFileInfo,
+                        horizontalTrackInset = progressSectionHorizontalInset
+                    )
+                }
             }
         }
     }
@@ -2440,7 +2533,8 @@ private fun EfficientSlider(
     inactiveTrackColor: Color,
     isPlaying: Boolean,
     isVisible: Boolean,
-    trackEdgePadding: Dp
+    trackEdgePadding: Dp,
+    walkmanStyle: Boolean = false
 ) {
     val haptics = LocalHapticFeedback.current
     val currentOnValueChange = rememberUpdatedState(onValueChange)
@@ -2458,7 +2552,20 @@ private fun EfficientSlider(
         }
     }
 
-    PlayerSeekbar(
+    if (walkmanStyle) {
+        WalkmanSeekbar(
+            value = { valueState.value },
+            onValueChange = onValueChangeWithHaptics,
+            onValueCommit = onValueCommit,
+            onValueCancel = onValueCancel,
+            activeTrackColor = activeTrackColor,
+            inactiveTrackColor = inactiveTrackColor,
+            thumbColor = thumbColor,
+            isVisible = isVisible,
+            trackEdgePadding = trackEdgePadding,
+            modifier = Modifier.fillMaxWidth()
+        )
+    } else PlayerSeekbar(
         value = { valueState.value },
         onValueChange = onValueChangeWithHaptics,
         onValueCommit = onValueCommit,
@@ -2488,7 +2595,8 @@ private fun EfficientTimeLabels(
     onShowRemainingTimeChange: (Boolean) -> Unit,
     onLongClick: () -> Unit,
     reserveChipTouchArea: Boolean,
-    horizontalTrackInset: Dp
+    horizontalTrackInset: Dp,
+    walkmanStyle: Boolean = false
 ) {
     val coarsePositionMs by remember(isVisible, positionState) {
         derivedStateOf {
@@ -2536,7 +2644,8 @@ private fun EfficientTimeLabels(
                 AudioQualityChip(
                     quality = audioQuality,
                     contentColor = textColor,
-                    onClick = onAudioQualityClick
+                    onClick = onAudioQualityClick,
+                    walkmanStyle = walkmanStyle
                 )
             }
         },
@@ -2558,12 +2667,16 @@ private fun EfficientTimeLabels(
         } else {
             null
         }
-        val height = maxOf(position.height, total.height, chip?.height ?: 0)
-            .coerceIn(constraints.minHeight, constraints.maxHeight)
+        val naturalHeight = maxOf(position.height, total.height, chip?.height ?: 0)
+        val height = if (walkmanStyle) {
+            maxOf(naturalHeight, 48.dp.roundToPx()).coerceIn(constraints.minHeight, constraints.maxHeight)
+        } else {
+            naturalHeight.coerceIn(constraints.minHeight, constraints.maxHeight)
+        }
         layout(constraints.maxWidth, height) {
-            position.place(0, 0)
-            total.place(constraints.maxWidth - total.width, 0)
-            // Level with the times at its top, so they stay on one line with the pill.
+            val labelTop = if (walkmanStyle) (height - maxOf(position.height, total.height)).coerceAtLeast(0) else 0
+            position.place(0, labelTop)
+            total.place(constraints.maxWidth - total.width, labelTop)
             chip?.place((constraints.maxWidth - chip.width) / 2, 0)
         }
     }
@@ -2793,7 +2906,8 @@ private fun PlayerSongInfo(
     onClickArtist: () -> Unit,
     modifier: Modifier = Modifier,
     isPlayingProvider: () -> Boolean = { true },
-    isLarge: Boolean = false
+    isLarge: Boolean = false,
+    walkmanStyle: Boolean = false
 ) {
     val coroutineScope = rememberCoroutineScope()
     var isNavigatingToArtist by remember { mutableStateOf(false) }
@@ -2801,16 +2915,78 @@ private fun PlayerSongInfo(
         derivedStateOf { artists.firstOrNull { it.id != 0L && it.id != -1L }?.id ?: artistId }
     }
     val typography = MaterialTheme.typography
-    val titleStyle = (if (isLarge) typography.headlineLarge else typography.headlineSmall).copy(
-        fontWeight = FontWeight.Bold,
-        fontFamily = RoundedSans,
-        color = textColor
+    val titleStyle = if (walkmanStyle) {
+        typography.titleLarge.copy(
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = RoundedSans,
+            fontSize = 19.sp,
+            color = textColor
+        )
+    } else {
+        (if (isLarge) typography.headlineLarge else typography.headlineSmall).copy(
+            fontWeight = FontWeight.Bold,
+            fontFamily = RoundedSans,
+            color = textColor
+        )
+    }
+
+    val artistStyle = if (walkmanStyle) {
+        typography.titleMedium.copy(letterSpacing = 0.sp, fontSize = 15.sp, color = artistTextColor)
+    } else {
+        (if (isLarge) typography.titleLarge else typography.titleMedium).copy(
+            letterSpacing = 0.sp,
+            color = artistTextColor
+        )
+    }
+
+    val artistClickModifier = Modifier.combinedClickable(
+        interactionSource = remember { MutableInteractionSource() },
+        indication = null,
+        onClick = {
+            if (isNavigatingToArtist) return@combinedClickable
+            coroutineScope.launch {
+                isNavigatingToArtist = true
+                try { onClickArtist() } finally { isNavigatingToArtist = false }
+            }
+        },
+        onLongClick = {
+            if (isNavigatingToArtist) return@combinedClickable
+            coroutineScope.launch {
+                isNavigatingToArtist = true
+                try { playerViewModel.triggerArtistNavigationFromPlayer(resolvedArtistId) }
+                finally { isNavigatingToArtist = false }
+            }
+        }
     )
 
-    val artistStyle = (if (isLarge) typography.titleLarge else typography.titleMedium).copy(
-        letterSpacing = 0.sp,
-        color = artistTextColor
-    )
+    if (walkmanStyle) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .graphicsLayer { translationY = (1f - expansionFractionProvider()) * 8f },
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AutoScrollingTextOnDemand(
+                text = title,
+                style = titleStyle,
+                gradientEdgeColor = gradientEdgeColor,
+                expansionFractionProvider = expansionFractionProvider,
+                modifier = Modifier.weight(1.15f),
+                canScroll = isPlayingProvider()
+            )
+            Spacer(Modifier.size(8.dp))
+            if (isExplicit) ExplicitBadge(tint = { artistTextColor }, size = 14.dp)
+            AutoScrollingTextOnDemand(
+                text = artist,
+                style = artistStyle,
+                gradientEdgeColor = gradientEdgeColor,
+                expansionFractionProvider = expansionFractionProvider,
+                modifier = Modifier.weight(0.90f).then(artistClickModifier),
+                canScroll = isPlayingProvider()
+            )
+        }
+        return
+    }
 
     Column(
         horizontalAlignment = Alignment.Start,
@@ -2842,34 +3018,7 @@ private fun PlayerSongInfo(
                 style = artistStyle,
                 gradientEdgeColor = gradientEdgeColor,
                 expansionFractionProvider = expansionFractionProvider,
-                modifier = Modifier
-                    .weight(1f)
-                    .combinedClickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {
-                            if (isNavigatingToArtist) return@combinedClickable
-                            coroutineScope.launch {
-                                isNavigatingToArtist = true
-                                try {
-                                    onClickArtist()
-                                } finally {
-                                    isNavigatingToArtist = false
-                                }
-                            }
-                        },
-                        onLongClick = {
-                            if (isNavigatingToArtist) return@combinedClickable
-                            coroutineScope.launch {
-                                isNavigatingToArtist = true
-                                try {
-                                    playerViewModel.triggerArtistNavigationFromPlayer(resolvedArtistId)
-                                } finally {
-                                    isNavigatingToArtist = false
-                                }
-                            }
-                        }
-                    ),
+                modifier = Modifier.weight(1f).then(artistClickModifier),
                 canScroll = isPlayingProvider()
             )
         }

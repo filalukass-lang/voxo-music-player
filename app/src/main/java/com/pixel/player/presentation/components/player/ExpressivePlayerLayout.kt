@@ -374,7 +374,11 @@ internal fun ExpressiveCoverSection(
 
 /** The favorite button beside the large title. */
 @Composable
-internal fun PlayerFavoriteButton(isFavoriteProvider: () -> Boolean, onToggle: () -> Unit) {
+internal fun PlayerFavoriteButton(
+    isFavoriteProvider: () -> Boolean,
+    onToggle: () -> Unit,
+    walkmanStyle: Boolean = false
+) {
     val scheme = LocalMaterialTheme.current
     val colors = remember(scheme) { PlayerToolbarColors(scheme) }
     val isFavorite = isFavoriteProvider()
@@ -383,14 +387,14 @@ internal fun PlayerFavoriteButton(isFavoriteProvider: () -> Boolean, onToggle: (
         onCheckedChange = { onToggle() },
         shapes = IconButtonDefaults.toggleableShapes(),
         colors = IconButtonDefaults.filledTonalIconToggleButtonColors(
-            containerColor = colors.container,
-            contentColor = colors.content,
-            checkedContainerColor = colors.tertiary.container,
-            checkedContentColor = colors.tertiary.content
+            containerColor = if (walkmanStyle) Color.Transparent else colors.container,
+            contentColor = if (walkmanStyle) WalkmanInk else colors.content,
+            checkedContainerColor = if (walkmanStyle) Color.Transparent else colors.tertiary.container,
+            checkedContentColor = if (walkmanStyle) WalkmanInk else colors.tertiary.content
         ),
         modifier = Modifier
-            .padding(start = 12.dp)
-            .size(56.dp)
+            .padding(start = if (walkmanStyle) 4.dp else 12.dp)
+            .size(if (walkmanStyle) 44.dp else 56.dp)
     ) {
         Icon(
             painter = if (isFavorite) {
